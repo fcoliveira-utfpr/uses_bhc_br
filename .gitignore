@@ -1,0 +1,25 @@
+# dados (ver data/catalog.yaml)
+data/raw/*
+data/processed/*
+outputs/rasters/*
+!**/.gitkeep
+*.tif
+*.nc
+*.zarr/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+build/
+dist/
+
+# sistema / editor
+.DS_Store
+.vscode/
+.env
+
+# artigos e programas de terceiros (direitos autorais; repositório público)
+pta/

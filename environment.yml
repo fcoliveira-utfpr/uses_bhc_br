@@ -1,0 +1,26 @@
+name: bhc-solo
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - numpy
+  - scipy
+  - pandas
+  - xarray
+  - dask
+  - netcdf4
+  - rioxarray
+  - rasterio
+  - geopandas
+  - numba
+  - scikit-learn
+  - statsmodels
+  - matplotlib
+  - pyyaml
+  - openpyxl
+  - earthengine-api
+  - pytest
+  - pip
+  - pip:
+      - -e ../../agrobiblioteca   # agrometeorologiapy (clone local, editável)
+      - -e .

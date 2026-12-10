@@ -1,0 +1,79 @@
+# RETOMAR — estado do projeto bhc-solo
+
+> Ao voltar: rode `./retomar.sh` no terminal e/ou diga **"retomar"** ao Claude.
+> O Claude lê este arquivo, confere o ambiente e continua da **próxima tarefa liberada**.
+> Atualize este arquivo ao fim de cada sessão (o Claude faz isso quando pedir "salvar estado").
+
+Última atualização: 2026-12-10
+
+---
+
+## 1. Onde estamos (feito)
+
+| Item | Onde |
+|---|---|
+| Estrutura do repositório, `environment.yml`, `pyproject.toml` | raiz |
+| Ambiente conda `bhc-solo` (Python 3.12, agrometeorologiapy 1.6.0 editável, Earth Engine ok) | `/opt/anaconda3/envs/bhc-solo` |
+| Oráculo do BHC (§4.2) + testes de massa, CAD=0, NaN, spin-up, CAD variável | `src/bhc_solo/oraculo.py`, `tests/test_oraculo.py` |
+| Auditoria da agrometeorologiapy: 2 bugs + BHC sequencial + CAD=0 corrigidos na v1.6.0 e conferidos | `tests/test_agrometeorologiapy_vs_oraculo.py` |
+| CAD por camada, integração até z_ef, cenários C1-C3, agregação 30 m → 1 km | `src/bhc_solo/cad.py` |
+| PTFs escolhidas (só textura): retenção e densidade de Huf dos Reis et al. (2024); alternativas Benites (2006) m7 e classe Ottoni (2018) | `src/bhc_solo/ptf.py`, PDFs em `pta/` |
+| CAD no GEE (Col. 4, 10 camadas) | `src/bhc_solo/cad_gee.py` |
+| z_raiz por classe MapBiomas Col. 11 (FAO-56 verificado; naturais pendentes) | `src/bhc_solo/zraiz.py`, `data/zraiz_mapbiomas_col11.csv` |
+| SPI, SPEI, SSMI, eventos (teoria de corridas) | `src/bhc_solo/indices.py` |
+| Extração P e ETo mensais BR-DWGD no GEE (com escala/offset corrigidos) | `src/bhc_solo/io_gee.py` |
+| Catálogo de dados verificado no GEE | `data/catalog.yaml` |
+| 1º resultado P-05: CAD nossa × CAD ANA/UFPR no PR | `scripts/p05_cad_ana_pr.py`, `data/processed/p05_cad_ana_pr.csv` |
+
+**Testes:** 68 passando (`conda run -n bhc-solo pytest -q`).
+
+### Achados que mudam o plan.md
+- MapBiomas Solo Col. 4 **não tem profundidade até a rocha**; só pedregosidade 50/90 % com teto de 100 cm (~98 % do PR = 100). C3 precisa de fonte externa.
+- IDs de assets da página do MapBiomas **não existem** no GEE; usar os de `catalog.yaml` (`..._psd_...`).
+- BR-DWGD no GEE é v3.2.2: P até 2022-12, **ETo até 2020-07**; valores compactados (escala/offset).
+- Uso e cobertura: já existe a **Coleção 11** (1985-2025).
+- P-05: com CC a −33 kPa nossa CAD (72 mm/m) fica 40 mm/m abaixo da ANA (112); com −10 kPa, 116. **O potencial da CC é a decisão mais sensível.** Nossa CAD varia pouco (DP 11 vs 29 mm/m da ANA).
+
+---
+
+## 2. Tarefas encadeadas
+
+Legenda: ✅ feito · ▶️ liberada (pode fazer agora) · ⏳ bloqueada (depende de algo) · 👤 depende do usuário
+
+```
+T1 Validação PTF com HYBRAS (P-02, P-03, P-04) ─────┐
+T2 z_raiz completo (P-06, P-07b, P-07c) ────────────┤
+T3 Profundidade até a rocha p/ C3 (D-05) ───────────┼──► T4 CAD C1/C2/C3 Paraná, grade 1 km ──┐
+                                                    │                                         ├──► T6 BHC sequencial PR ──► T7 Extremos e tampão edáfico (§4.3) ──► Artigo 1
+T5 Clima mensal PR (D-04) ──────────────────────────┘─────────────────────────────────────────┘          │
+                                                                                                         └──► T8 Escala Sul/Brasil ──► Aplicações 1-5 e §9A
+```
+
+| ID | Tarefa | Status | Depende de | Saída |
+|---|---|---|---|---|
+| T1 | CC decidida pelo usuário: **−10 kPa** (padrão no código). Validação amostra a amostra no HYBRAS fica opcional (conferência) | ✅ decidido | — | `ptf.py`, `cad_gee.py` |
+| T2a | z_raiz: FAO-56 nas lavouras; Canadell 1996 nas formações (campestre 15 m, decisão do usuário); proxies marcados no CSV: silvicultura 7 m, mosaico = pastagem, outras temporárias = milho, restinga arbórea = floresta, afloramento 0. Faltam 11 campo alagado (1 % do PR) e 48 (0,01 %) | ✅ (proxies a refinar) | — | `data/zraiz_mapbiomas_col11.csv` |
+| T2b | Calendário mensal de z_raiz com 2ª safra (Col. 11 `second_crop`) e Conab/ZARC | ▶️ | T2a | `src/bhc_solo/zraiz.py` |
+| T2c | Máscara de irrigação (Col. 11 `irrigation_systems`) | ▶️ | — | `cad_gee.py` / `io_gee.py` |
+| T3 | Profundidade até a rocha: SoilGrids 2017 BDTICM recortado no PR (`data/raw/soilgrids2017_BDTICM_pr.tif`, 250 m). Mediana 10 m, p5 5,4 m, p95 21 m; quase nunca < 2 m. C3 = 0-100 cm + camada 90-100 extrapolada até a rocha (CAD ~10³ mm, controle como no plano). Brasil: ~2,4 GB de leitura ou asset GEE (perguntar) | ✅ PR | — | `catalog.yaml` |
+| T4 | CAD C1/C2/C3 do PR em 0,01° (cobertura 2025, C2 a 30 m agregada; C3 com BDTICM). C2 p5/p50/p95 87/116/135 mm; C3 614/1114/2023 mm (máx 5955) | ✅ | — | `scripts/t4_cad_pr_1km.py`, `data/processed/cad_pr_1km.nc` |
+| T5 | P e ETo mensais do PR 1961-01 a 2025-12, fonte do autor (`io_gee.clima_mensal(fonte="autor")`); `scripts/t5_clima_pr.py`. Autor × sat-io: mesmo total, P diária r = 0,98 (diferença de versão) | ✅ (780 meses, 1849 px, sem falhas) | — | `data/raw/clima_pr_mensal_brdwgd.nc` |
+| T6 | BHC sequencial C1-C3 no PR 1961-2025 (`scripts/t6_bhc_pr.py`): A-01 massa fecha (resíduo < 1e-9 mm). 1991-2020: P 1707, ETo 1206; ETR C1 1111 / C2 1116; EXC 596 / 591 mm/ano; C3: ETR 1186, EXC 526, ARM médio 1126 mm (artefato esperado: ETR alta, DEF suprimido). A-02 só com TerraClimate | ✅ | — | `data/processed/bhc_pr_C*.nc` |
+| T7 | SPI/SPEI/SSMI, eventos, Δ C2−C1, defasagem SPEI→SSMI (§4.3) | ▶️ | — | mapas e figuras, Artigo 1 |
+| T8 | Escala Sul → Brasil; aplicações (recarga, seca hidrológica, fogo, lixiviação, encostas) e ISH | ⏳ | T7 | — |
+| T9 | Mapa CAD nossa (−10 kPa) − ANA no PR: média −7, p5/p95 −41/+60 mm/m. Arenito Caiuá (NO) +60: com −10 kPa a PTF dá a areia 73 % (119 mm/m) quase a mesma CAD do Latossolo argiloso (123); ANA ~55 no Caiuá. Levar ao usuário | ✅ | — | `scripts/t9_mapa_cad_ana_pr.py`, `outputs/figuras/t9_dif_cad_ana_pr.png` |
+
+**Próxima tarefa sugerida:** T7 (SPI/SPEI/SSMI, eventos, ΔC2−C1). Disco: ~5 GB livres.
+
+---
+
+## 3. Decisões tomadas
+- Pacote `bhc_solo`; ambiente `bhc-solo`; GEE `mapbiomas-brazil`; piloto Paraná, código para o Brasil.
+- MapBiomas Solo Col. 4; PTFs Huf dos Reis et al. (2024) só textura; ρb pela PTF-1 (SoilGrids/SoilData só para conferir).
+- agrometeorologiapy: Claude reporta e escreve o prompt; o usuário corrige em outra sessão.
+- Conferência com a planilha Rolim & Sentelhas: retirada do projeto (usuário, 2026-12-10).
+
+## 4. Pendências do usuário 👤
+1. Confirmar Col. 11 para uso/2ª safra/irrigação.
+2. "Guardar tudo no release e usar como raw": confirmar se é GitHub Releases.
+3. `pta/` fora do git? Nada foi commitado ainda.

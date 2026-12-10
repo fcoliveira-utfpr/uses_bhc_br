@@ -1,0 +1,19 @@
+codigo,classe,zr_min_m,zr_max_m,zr_tipico_m,fonte,linha_fonte,status
+39,Soja,0.6,1.3,,FAO-56 Tab. 22,Soybeans,FAO verificado; típico a definir
+20,Cana,1.2,2.0,,FAO-56 Tab. 22,Sugar Cane,FAO verificado; típico a definir
+40,Arroz,0.5,1.0,,FAO-56 Tab. 22,Rice,FAO verificado; irrigado no Sul -> máscara
+62,Algodão (beta),1.0,1.7,,FAO-56 Tab. 22,Cotton,FAO verificado
+41,Outras Lavouras Temporárias,1.0,1.7,,FAO-56 Tab. 22,Maize (field grain) 1.0-1.7,"proxy = milho (principal no PR); trigo 1.0-1.8, feijão 0.6-0.9"
+46,Café,0.9,1.5,,FAO-56 Tab. 22,Coffee,FAO verificado
+47,Citrus,1.2,1.5,,FAO-56 Tab. 22,Citrus 70% canopy (50%: 1.1-1.5; 20%: 0.8-1.1),FAO verificado
+35,Dendê,0.7,1.1,,FAO-56 Tab. 22,Palm Trees (não diz 'oil palm'),FAO genérico; confirmar
+48,Outras Lavouras Perenes,,,,a pesquisar,,pendente
+9,Silvicultura,7.0,7.0,7.0,Canadell et al. (1996) Oecologia 108:583 (resumo),"trees 7,0 m (média de árvores)",proxy (pinus/eucalipto); ≥ 1 m satura no solo de 0-100 cm
+15,Pastagem,0.5,1.5,,FAO-56 Tab. 22,Grazing Pasture (rotated/extensive),FAO verificado; ajustar por vigor
+21,Mosaico de Usos,0.5,1.5,,FAO-56 Tab. 22,Grazing Pasture (rotated/extensive),proxy = pastagem; refinar com fração lavoura/pasto
+3,Formação Florestal,7.3,7.3,7.3,Canadell et al. (1996) Oecologia 108:583 (resumo),"tropical evergreen forest 7,3 m",profundidade máxima do bioma; acima de 1 m o solo MapBiomas (0-100 cm) limita z_ef
+4,Formação Savânica,15.0,15.0,15.0,Canadell et al. (1996) Oecologia 108:583 (resumo),"tropical grassland/savanna 15,0 m",profundidade máxima do bioma; acima de 1 m o solo MapBiomas (0-100 cm) limita z_ef
+12,Formação Campestre,15.0,15.0,15.0,Canadell et al. (1996) Oecologia 108:583 (resumo),"tropical grassland/savanna 15,0 m",profundidade máxima do bioma; acima de 1 m o solo MapBiomas (0-100 cm) limita z_ef; bioma escolhido pelo usuário em 2026-12-10
+11,Campo Alagado e Área Pantanosa,,,,Schenk & Jackson (2002),,pendente
+49,Restinga Arbórea,7.3,7.3,7.3,Canadell et al. (1996) Oecologia 108:583 (resumo),"tropical evergreen forest 7,3 m",proxy = floresta
+29,Afloramento Rochoso,0.0,0.0,0.0,plan.md §1,CAD = 0,CAD zero

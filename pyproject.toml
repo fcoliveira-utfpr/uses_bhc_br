@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bhc-solo"
+version = "0.0.1"
+description = "Balanço hídrico climatológico sequencial com CAD do solo (MapBiomas Solo) e aplicações"
+requires-python = ">=3.11"
+dependencies = ["numpy", "pandas", "xarray", "pyyaml"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
