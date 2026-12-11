@@ -1,0 +1,13 @@
+mes,soja_milho2,soja_pousio,nota
+1,0.95,0.95,soja no máximo (zr típico FAO-56 0.6-1.3)
+2,0.30,0.95,colheita da soja e semeadura do milho 2ª safra / soja tardia
+3,0.80,0.30,milho em desenvolvimento / pousio
+4,1.35,0.30,milho no máximo (FAO-56 1.0-1.7); limitado a 1 m pelo solo
+5,1.35,0.30,milho (ZARC: 110-140 dias da emergência à maturação)
+6,1.35,0.30,milho em maturação
+7,0.30,0.30,colheita do milho (janela MapBiomas PR 1/fev-31/jul) / pousio
+8,0.30,0.30,pousio (0.3 m; plan.md §2.2)
+9,0.30,0.30,pousio
+10,0.30,0.30,semeadura da soja
+11,0.60,0.60,soja em desenvolvimento
+12,0.95,0.95,soja no máximo

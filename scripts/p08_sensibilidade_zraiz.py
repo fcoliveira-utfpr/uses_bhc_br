@@ -8,6 +8,8 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+from bhc_solo.grade import para_grade_fina
+
 RAIZ = Path(__file__).resolve().parents[1]
 P = RAIZ / "data" / "processed"
 eto = xr.open_dataset(RAIZ / "data" / "raw" / "clima_pr_mensal_brdwgd.nc").ETo.sel(tempo=slice("1991", "2020"))
@@ -15,7 +17,7 @@ linhas, deff = [], {}
 for zr, suf in (("min", "_zrmin"), ("tipico", ""), ("max", "_zrmax")):
     cad = xr.open_dataset(P / f"cad_pr_1km{suf}.nc").C2
     b = xr.open_dataset(P / f"bhc_pr_C2{suf}.nc").sel(tempo=slice("1991", "2020"))
-    e = eto.reindex(lat=b.lat, lon=b.lon, method="nearest", tolerance=0.06)
+    e = para_grade_fina(eto, b.lat, b.lon)
     etr = b.ETR.sum("tempo", min_count=1) / 30
     deff[zr] = (e.sum("tempo") / 30 - etr).where(etr.notnull())
     exc = b.EXC.sum("tempo", min_count=1) / 30

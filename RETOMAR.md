@@ -4,7 +4,7 @@
 > O Claude lê este arquivo, confere o ambiente e continua da **próxima tarefa liberada**.
 > Atualize este arquivo ao fim de cada sessão (o Claude faz isso quando pedir "salvar estado").
 
-Última atualização: 2026-12-10
+Última atualização: 2026-12-11
 
 ---
 
@@ -65,7 +65,19 @@ T5 Clima mensal PR (D-04) ──────────────────
 | T10 | A-02 TerraClimate (8 pontos, 1991-2020): P BR-DWGD 0-11 % maior, ETo 2-9 %, ETR 3-12 %; r mensal ETR 0,9-1,0, DEF 0,5-0,8, ARM×soil 0,6-0,8 | ✅ | — | `scripts/a02_terraclimate.py` |
 | T11 | P-08 sensibilidade a z_raiz (C2): CAD mediana 82/116/118 mm (mín/típ/máx); DEF 106/91/90 mm/ano; mín muda DEF > 10 mm em 59 % dos pixels (até +41); máx ≈ típico (teto de 1 m do solo). z_raiz pesa mais que C1×C2 | ✅ | — | `scripts/p08_sensibilidade_zraiz.py` |
 
-**Próxima tarefa sugerida:** T2b (calendário mensal de z_raiz com 2ª safra; A-05) e T2c (irrigação); depois escalar para o Sul (T8) — exige novo esquema de armazenamento (disco ~7 GB).
+**Fila (2026-12-10/11):** `./fila.sh` (retomável; log em `logs/fila/fila.log`). Resultados:
+- T2b PR (A-05, `data/processed/t2b_comparacao_pr.csv`): calendário de soja eleva DEF de 91 para 103 mm/ano no PR e de 92 para 108 nas células com soja (ago, set, nov, dez +2 a +3 mm/mês). Pesa mais que C1×C2.
+- SC completo: DEF C1 35 / C2 30 / C3 5; EXC 744/739/715 mm/ano; eventos SSMI/ano 1,11/1,08/0,94; propagação k mediana 1/1/1.
+- RS completo: DEF C1 120 / C2 106 / C3 18; EXC 616/602/516 mm/ano; eventos SSMI/ano 1,05/1,01/0,70; duração 1,9/2,0/3,5 meses; propagação k mediana 1/2/6 (r 0,68/0,68/0,71). Rocha até 72 m. Correções em 2026-12-11: `t6_bhc_pr.py` grava ARM com 0,2 mm quando a CAD passa de 6553 mm (C3 do RS); `t7_indices_pr.py` processa em faixas de 100 linhas (o RS morria por RAM; validado no PR: idêntico, pico 2,7 GB).
+- Disco: caches do pip e do Homebrew limpos em 2026-12-11 (aval do usuário).
+
+**Clima interpolado (2026-12-11, decisão do usuário):** P e ETo levados de 0,1° a 0,01° por interpolação bilinear (`src/bhc_solo/grade.py`, testes em `tests/test_grade.py`; vizinho sem dado tem peso 0 e os demais são renormalizados). T6, T7, T2b e P-08 refeitos em PR, SC e RS (`./fila_interp.sh`). SPEI calculado a 0,1° e interpolado. Médias quase iguais às do vizinho mais próximo (DEF C2: PR 90,9→89,8; SC 30,0→29,5; RS 106,0→105,7); os mapas perdem os blocos de 10 km. Cuidado: `sum("tempo")` do xarray sem `min_count=1` transforma células NaN em 0.
+
+**Figuras:** `scripts/figuras.py` (25 PNG em `outputs/figuras/`): por UF (entradas, climatologia, seca, dif_C2_C1, dif_C3_C2, propagacao), PR (t2b_calendario, p08_zraiz, sensibilidade, validacao), Sul (mosaico, ciclo_mensal, area_seca). Área urbana e água (0,7 % do PR, sem CAD) são preenchidas pelo vizinho só na figura, com nota de rodapé; os dados ficam como estão. `t7_figuras.py` e `t7_*.png` ficaram obsoletos (vizinho mais próximo). Sensibilidade do DEF no PR: C3−C2 −70, z_raiz mín +15, calendário +12, C2−C1 −5, z_raiz máx −1 mm/ano.
+
+**Release:** `dados-sul-v0.2` (2026-12-11, pré-release, 44 arquivos, 4,0 GB: PR, SC, RS com clima interpolado); `bhc_solo.dados.RELEASE` aponta para ela. `dados-pr-v0.1` mantida (vizinho mais próximo).
+
+**Próxima tarefa sugerida:** commit no branch `calendario-zraiz` (pedir ao usuário); P-07 (z_raiz anual 1985-2025); T2c no Sul.
 
 ---
 
@@ -76,6 +88,4 @@ T5 Clima mensal PR (D-04) ──────────────────
 - Conferência com a planilha Rolim & Sentelhas: retirada do projeto (usuário, 2026-12-10).
 
 ## 4. Pendências do usuário 👤
-1. Confirmar Col. 11 para uso/2ª safra/irrigação.
-2. "Guardar tudo no release e usar como raw": confirmar se é GitHub Releases.
-3. `pta/` fora do git? Nada foi commitado ainda.
+Nenhuma. Confirmados em 2026-12-11: MapBiomas Col. 11 para uso, 2ª safra e irrigação; dados nas GitHub Releases (lidos como raw via `dados.caminho()`); `pta/` fora do git (já no `.gitignore`).

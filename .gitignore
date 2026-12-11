@@ -23,3 +23,6 @@ dist/
 
 # artigos e programas de terceiros (direitos autorais; repositório público)
 pta/
+
+# logs da fila (fila.sh)
+logs/

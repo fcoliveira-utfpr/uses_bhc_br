@@ -10,6 +10,7 @@
 
 Saídas: data/processed/indices_clima_pr.nc, ssmi_pr_C*.nc, t7_resumo_pr.nc
 """
+import os
 import time
 from pathlib import Path
 
@@ -17,14 +18,17 @@ import numpy as np
 import xarray as xr
 
 from bhc_solo import dados, indices
+from bhc_solo.grade import Bilinear
+
+UF = os.environ.get("UF", "PR").lower()  # sigla da UF (io_gee.UFS)
 
 RAIZ = Path(__file__).resolve().parents[1]
 CENARIOS = ("C1", "C2", "C3")
 ESCALAS = range(1, 13)
 t0 = time.time()
 
-clima = xr.open_dataset(dados.caminho("clima_pr_mensal_brdwgd.nc"))
-cad = xr.open_dataset(dados.caminho("cad_pr_1km.nc"))
+clima = xr.open_dataset(dados.caminho(f"clima_{UF}_mensal_brdwgd.nc"))
+cad = xr.open_dataset(dados.caminho(f"cad_{UF}_1km.nc"))
 tempo = clima.tempo.values
 CAL = (int(np.argmax(tempo >= np.datetime64("1991-01-01"))), int(np.argmax(tempo >= np.datetime64("2021-01-01"))))
 mes0 = int(clima.tempo.dt.month[0])
@@ -47,27 +51,19 @@ for k in ESCALAS:
         g[:, cj, ci] = arr
         ind[f"{nome}{k}"] = (("tempo", "lat", "lon"), g)
 ind.attrs = {"calibracao": "1991-2020", "fonte": "BR-DWGD; bhc_solo.indices"}
-ind.to_netcdf(RAIZ / "data" / "processed" / "indices_clima_pr.nc",
+ind.to_netcdf(RAIZ / "data" / "processed" / f"indices_clima_{UF}.nc",
               encoding={v: {"zlib": True, "complevel": 4} for v in ind.data_vars})
 log("SPI/SPEI prontos")
 
-# Clima levado à grade de 0,01° pelo vizinho mais próximo, via índices (reindexar
-# os 12 SPEI na grade fina inteira ocuparia ~11 GB).
-lat_c, lon_c = clima.lat.values, clima.lon.values
-iy = np.abs(cad.lat.values[:, None] - lat_c[None, :]).argmin(1)
-ix = np.abs(cad.lon.values[:, None] - lon_c[None, :]).argmin(1)
-perto = ((np.abs(cad.lat.values - lat_c[iy]) <= 0.06)[:, None] & (np.abs(cad.lon.values - lon_c[ix]) <= 0.06)[None, :])
-valido = np.isfinite(cad.C2.values) & perto & okc[iy][:, ix]
-jj, ii = np.nonzero(valido)
-cy, cx = iy[jj], ix[ii]  # célula do clima de cada pixel fino
+# Clima e SPEI levados à grade de 0,01° por interpolação bilinear (bhc_solo.grade), os mesmos
+# pesos e pixels do T6. O SPEI é calculado a 0,1° e interpolado (ajustar as distribuições
+# em cada pixel fino custaria 100× mais e o campo padronizado já é suave).
+jj, ii = np.nonzero(np.isfinite(cad.C2.values))
+interp = Bilinear(clima.lat.values, clima.lon.values, okc, cad.lat.values[jj], cad.lon.values[ii])
+jj, ii, interp = jj[interp.ok], ii[interp.ok], interp.subconjunto(interp.ok)
 N = jj.size
-forma = valido.shape
+forma = cad.C2.shape
 log(f"{N} pixels na grade de 0,01°")
-
-
-def no_pixel(da):
-    """Série (T, N) de uma variável da grade do clima nos pixels finos."""
-    return da.values[:, cy, cx].astype("float32")
 
 
 def mapa(v):
@@ -79,23 +75,10 @@ def mapa(v):
 res = xr.Dataset(coords={"lat": cad.lat, "lon": cad.lon},
                  attrs={"calibracao": "1991-2020", "eventos": "1961-2025, limiar −1, duração ≥ 1 mês"})
 
-# eventos de seca meteorológica (SPEI-3) na grade fina, para comparar com o solo
-s3 = no_pixel(ind["SPEI3"])
-for c, v in indices.resumo_eventos(s3, -1.0).items():
-    res[f"SPEI3_{c}"] = mapa(v)
-del s3
 
-
-def correlacao(a, b, bloco=20000):
-    """Pearson coluna a coluna, ignorando pares com NaN (em blocos de colunas: 8 GB de RAM)."""
-    out = np.empty(a.shape[1])
-    for c0 in range(0, a.shape[1], bloco):
-        s = slice(c0, c0 + bloco)
-        out[s] = _correlacao(a[:, s].astype(float), b[:, s].astype(float))
-    return out
-
-
-def _correlacao(a, b):
+def correlacao(a, b):
+    """Pearson coluna a coluna, ignorando pares com NaN."""
+    a, b = a.astype(float), b.astype(float)
     m = np.isfinite(a) & np.isfinite(b)
     n = m.sum(0)
     a = np.where(m, a, 0.0)
@@ -107,63 +90,87 @@ def _correlacao(a, b):
     return cov / np.sqrt(va * vb)
 
 
-eto = no_pixel(clima.ETo)
-PJ, PI = xr.DataArray(jj, dims="p"), xr.DataArray(ii, dims="p")
+# Tudo o que é por pixel roda em faixas de LINHAS linhas da grade fina: o pico de RAM
+# não depende do tamanho da UF (o RS inteiro de uma vez passava dos 8 GB). Os pixels
+# de np.nonzero estão em ordem de linha, então cada faixa é um trecho contíguo de jj.
+LINHAS = 100
+faixas = []
+for r0 in range(0, forma[0], LINHAS):
+    p0, p1 = np.searchsorted(jj, r0), np.searchsorted(jj, r0 + LINHAS)
+    if p1 > p0:
+        faixas.append((r0, min(r0 + LINHAS, forma[0]), p0, p1))
 
 
-def ler(b, v):
-    """Variável do BHC nos pixels válidos, (T, N) float32, sem carregar a grade toda."""
-    return b[v].isel(lat=PJ, lon=PI).values.astype("float32")
+def acumula(nome, sl, v):
+    if nome not in acum:
+        acum[nome] = np.full(N, np.nan, "float32")
+    acum[nome][sl] = v
 
 
+acum = {}
+for r0, r1, p0, p1 in faixas:  # eventos de seca meteorológica (SPEI-3) na grade fina
+    sl = slice(p0, p1)
+    for chave, v in indices.resumo_eventos(interp(ind["SPEI3"].values, sl).astype(float), -1.0).items():
+        acumula(f"SPEI3_{chave}", sl, v)
+for nome, v in acum.items():
+    res[nome] = mapa(v)
+
+i0, i1 = CAL
 for c in CENARIOS:
-    b = xr.open_dataset(dados.caminho(f"bhc_pr_{c}.nc"))
-    i0, i1 = CAL
-    etr = ler(b, "ETR")
-    res[f"DEF_{c}"] = mapa((eto[i0:i1] - etr[i0:i1]).sum(0, dtype=float) / 30.0)
-    res[f"ETR_{c}"] = mapa(etr[i0:i1].sum(0, dtype=float) / 30.0)
-    del etr
-    exc = ler(b, "EXC")
-    res[f"EXC_{c}"] = mapa(exc[i0:i1].sum(0, dtype=float) / 30.0)
-    del exc
-    arm = ler(b, "ARM")
-    capac = cad[c].values[jj, ii].astype("float32")
-    with np.errstate(invalid="ignore", divide="ignore"):
-        rel = np.where(capac > 0, arm / capac, np.float32(np.nan)).astype("float32")
-    del arm
-    sm = indices.ssmi(rel, mes0, CAL).astype("float32")
-    del rel
-    log(f"{c}: SSMI pronto")
-
+    b = xr.open_dataset(dados.caminho(f"bhc_{UF}_{c}.nc"))
     g = np.full((len(tempo),) + forma, -32768, "int16")
-    g[:, jj, ii] = np.where(np.isfinite(sm), np.round(sm * 1000), -32768).astype("int16")
+    acum = {}
+    for r0, r1, p0, p1 in faixas:
+        sl = slice(p0, p1)
+        lj, li = jj[sl] - r0, ii[sl]
+
+        def ler(v):
+            return b[v].isel(lat=slice(r0, r1)).values[:, lj, li].astype("float32")
+
+        eto = interp(clima.ETo.values, sl)
+        etr = ler("ETR")
+        acumula("DEF", sl, (eto[i0:i1] - etr[i0:i1]).sum(0, dtype=float) / 30.0)
+        acumula("ETR", sl, etr[i0:i1].sum(0, dtype=float) / 30.0)
+        acumula("EXC", sl, ler("EXC")[i0:i1].sum(0, dtype=float) / 30.0)
+        del eto, etr
+        capac = cad[c].values[jj[sl], ii[sl]].astype("float32")
+        with np.errstate(invalid="ignore", divide="ignore"):
+            rel = np.where(capac > 0, ler("ARM") / capac, np.float32(np.nan)).astype("float32")
+        sm = indices.ssmi(rel, mes0, CAL)
+        del rel
+        g[:, jj[sl], ii[sl]] = np.where(np.isfinite(sm), np.round(sm * 1000), -32768).astype("int16")
+        for chave, v in indices.resumo_eventos(sm, -1.0).items():
+            acumula(f"SSMI_{chave}", sl, v)
+        melhor_r = np.full(p1 - p0, -np.inf)
+        melhor_k = np.zeros(p1 - p0)
+        for k in ESCALAS:
+            r = correlacao(interp(ind[f"SPEI{k}"].values, sl), sm)
+            m = r > melhor_r
+            melhor_r[m], melhor_k[m] = r[m], k
+        sem = ~np.isfinite(melhor_r)  # sem correlação válida (ex. SSMI todo NaN)
+        melhor_r[sem], melhor_k[sem] = np.nan, np.nan
+        acumula("propagacao_k", sl, melhor_k)
+        acumula("propagacao_r", sl, melhor_r)
+        del sm
+    for nome, v in acum.items():
+        base, _, chave = nome.partition("_")
+        alvo = {"DEF": f"DEF_{c}", "ETR": f"ETR_{c}", "EXC": f"EXC_{c}"}.get(nome) or \
+            (f"SSMI_{c}_{chave}" if base == "SSMI" else f"{nome}_{c}")
+        res[alvo] = mapa(v)
+    log(f"{c}: SSMI, eventos, DEF/EXC e propagação prontos")
+
     xs = xr.Dataset({"SSMI": (("tempo", "lat", "lon"), g)}, coords={"tempo": tempo, "lat": cad.lat, "lon": cad.lon},
                     attrs={"cenario": c, "variavel": "SSMI de ARM/CAD (Gringorten), calibração 1991-2020"})
     xs.SSMI.attrs["scale_factor"] = 0.001
-    xs.to_netcdf(RAIZ / "data" / "processed" / f"ssmi_pr_{c}.nc",
+    xs.to_netcdf(RAIZ / "data" / "processed" / f"ssmi_{UF}_{c}.nc",
                  encoding={"SSMI": {"zlib": True, "complevel": 4, "chunksizes": (60, 100, 100), "_FillValue": -32768}})
-
-    for chave, v in indices.resumo_eventos(sm, -1.0).items():
-        res[f"SSMI_{c}_{chave}"] = mapa(v)
-
-    melhor_r = np.full(N, -np.inf)
-    melhor_k = np.zeros(N)
-    for k in ESCALAS:
-        r = correlacao(no_pixel(ind[f"SPEI{k}"]), sm)
-        m = r > melhor_r
-        melhor_r[m], melhor_k[m] = r[m], k
-    sem = ~np.isfinite(melhor_r)  # sem correlação válida (ex. SSMI todo NaN)
-    melhor_r[sem], melhor_k[sem] = np.nan, np.nan
-    res[f"propagacao_k_{c}"] = mapa(melhor_k)
-    res[f"propagacao_r_{c}"] = mapa(melhor_r)
-    log(f"{c}: eventos, DEF/EXC e propagação prontos")
-    del sm, g, xs
+    del g, xs
 
 for v in ("DEF", "EXC", "ETR"):
     res[f"d{v}_C2_C1"] = res[f"{v}_C2"] - res[f"{v}_C1"]
 res["dfreq_C2_C1"] = res["SSMI_C2_frequencia_ano"] - res["SSMI_C1_frequencia_ano"]
 res["ddur_C2_C1"] = res["SSMI_C2_duracao_media"] - res["SSMI_C1_duracao_media"]
-arq = RAIZ / "data" / "processed" / "t7_resumo_pr.nc"
+arq = RAIZ / "data" / "processed" / f"t7_resumo_{UF}.nc"
 res.to_netcdf(arq, encoding={v: {"zlib": True, "complevel": 4} for v in res.data_vars})
 log(f"{arq.name} salvo")
 

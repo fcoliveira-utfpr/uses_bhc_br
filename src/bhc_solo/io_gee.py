@@ -37,7 +37,14 @@ ESCALA_SATIO = {
 }
 NAO_NEGATIVAS = ("P", "ETo")
 
-__all__ = ["inicializar", "limite", "grade_br_dwgd", "clima_mensal", "VARIAVEIS"]
+__all__ = ["inicializar", "limite", "grade_br_dwgd", "clima_mensal", "amostrar_grade", "VARIAVEIS", "UFS"]
+
+# sigla -> (shapeName no geoBoundaries ADM1, caixa da grade de 0,01°: x0, y0 (topo), x1, y1 (base))
+UFS = {
+    "PR": ("Parana", (-54.70, -22.50, -48.00, -26.75)),
+    "SC": ("Santa Catarina", (-53.85, -26.00, -48.35, -29.45)),
+    "RS": ("Rio Grande do Sul", (-57.65, -27.05, -49.70, -33.80)),
+}
 
 
 def inicializar(projeto=PROJETO_GEE):
@@ -171,3 +178,43 @@ def clima_mensal(geometria, inicio, fim, variaveis=("P", "ETo"), fonte="autor",
         coords={"tempo": tempo, "lat": grade["lat"], "lon": grade["lon"]},
         attrs={"fonte": f"BR-DWGD (Xavier et al., 2022) via GEE, fonte '{fonte}'", "crs": grade["crs"]},
     )
+
+
+def amostrar_grade(img, bandas, x0, y0, x1, y1, passo, bloco=30, paralelo=8, log=print):
+    """Lê `img` numa grade regular EPSG:4326 (origem x0, y0 no canto superior esquerdo)
+    em blocos paralelos via computePixels. Devolve {banda: array (ny, nx)}.
+
+    Pixels mascarados vêm como 0 no computePixels: exporte a máscara como banda.
+    """
+    import time
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    nx, ny = round((x1 - x0) / passo), round((y0 - y1) / passo)
+    saida = {b: np.full((ny, nx), np.nan, "float32") for b in bandas}
+    t = time.time()
+
+    def um(j0, i0):
+        w, h = min(bloco, nx - i0), min(bloco, ny - j0)
+        tr = [passo, 0, x0 + i0 * passo, 0, -passo, y0 - j0 * passo]
+        grade = {"dimensions": {"width": w, "height": h},
+                 "affineTransform": dict(zip(["scaleX", "shearX", "translateX", "shearY", "scaleY", "translateY"], tr)),
+                 "crsCode": "EPSG:4326"}
+        expr = img.select(list(bandas)).reproject("EPSG:4326", tr)
+        for tentativa in range(4):
+            try:
+                return j0, i0, h, w, ee.data.computePixels({"expression": expr, "fileFormat": "NUMPY_NDARRAY", "grid": grade})
+            except ee.EEException as e:
+                if tentativa == 3:
+                    raise
+                log(f"bloco {j0},{i0}: {e}; nova tentativa")
+                time.sleep(5 * (tentativa + 1))
+
+    blocos = [(j0, i0) for j0 in range(0, ny, bloco) for i0 in range(0, nx, bloco)]
+    with ThreadPoolExecutor(max_workers=paralelo) as ex:
+        for n, fut in enumerate(as_completed([ex.submit(um, *b) for b in blocos]), 1):
+            j0, i0, h, w, arr = fut.result()
+            for b in bandas:
+                saida[b][j0:j0 + h, i0:i0 + w] = arr[b]
+            if n % 50 == 0 or n == len(blocos):
+                log(f"{n}/{len(blocos)} blocos ({time.time() - t:.0f} s)")
+    return saida
