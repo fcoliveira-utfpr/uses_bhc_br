@@ -8,6 +8,7 @@ cenário de controle. C1 = 100 mm onde C2 existe.
 Uso: python t4_cad_pr_1km.py [ano] [min|tipico|max]  (z_raiz; P-08)
 Saída: data/processed/cad_pr_1km.nc (tipico) ou cad_pr_1km_zr<cenario>.nc
 """
+import os
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -21,15 +22,17 @@ from rasterio.warp import Resampling, reproject
 
 from bhc_solo import cad_gee, io_gee
 
+UF = os.environ.get("UF", "PR").lower()  # sigla da UF (io_gee.UFS)
+
 ANO = int(sys.argv[1]) if len(sys.argv) > 1 else 2025
 ZR = sys.argv[2] if len(sys.argv) > 2 else "tipico"
 PASSO = 0.01
-X0, Y0, X1, Y1 = -54.70, -22.50, -48.00, -26.75
+X0, Y0, X1, Y1 = io_gee.UFS[UF.upper()][1]
 TILE = 30  # células por lado em cada pedido (100 estoura a memória do GEE)
 RAIZ = Path(__file__).resolve().parents[1]
 
 io_gee.inicializar()
-pr = io_gee.limite("Parana")
+pr = io_gee.limite(io_gee.UFS[UF.upper()][0])
 base = cad_gee.cad_c2(ANO, cenario=ZR)
 valido = base.select("C2").mask().gt(0).unmask(0).rename("frac")
 proj30 = cad_gee._fracao("sand", "000_010").projection()  # 30 m nativo; unmask() perde a projeção
@@ -79,7 +82,7 @@ saida["frac"] = np.where(saida["dentro"] > 0, frac, np.nan).astype("float32")
 
 # Profundidade até a rocha: média dos pixels de 250 m na célula de 0,01°.
 dtb = np.full((ny, nx), np.nan, "float32")
-with rasterio.open(RAIZ / "data" / "raw" / "soilgrids2017_BDTICM_pr.tif") as f:
+with rasterio.open(RAIZ / "data" / "raw" / f"soilgrids2017_BDTICM_{UF}.tif") as f:
     reproject(rasterio.band(f, 1), dtb, src_nodata=f.nodata, dst_nodata=np.nan,
               dst_transform=rasterio.transform.from_origin(X0, Y0, PASSO, PASSO), dst_crs="EPSG:4326",
               resampling=Resampling.average)
@@ -105,7 +108,7 @@ ds = xr.Dataset(
            "cobertura": "MapBiomas Col. 11", "rocha": "SoilGrids 2017 BDTICM", "crs": "EPSG:4326"})
 for v in ("z_ef", "cad_0_100", "prof_rocha"):
     ds[v].attrs["unidade"] = "cm" if v != "cad_0_100" else "mm/m"
-arq = RAIZ / "data" / "processed" / ("cad_pr_1km.nc" if ZR == "tipico" else f"cad_pr_1km_zr{ZR}.nc")
+arq = RAIZ / "data" / "processed" / (f"cad_{UF}_1km.nc" if ZR == "tipico" else f"cad_{UF}_1km_zr{ZR}.nc")
 ds.to_netcdf(arq, encoding={v: {"zlib": True, "complevel": 4} for v in ds.data_vars})
 print(arq, f"{time.time() - t:.0f} s")
 for v in ("C1", "C2", "C3", "z_ef"):

@@ -102,3 +102,53 @@ def cad_c2(ano, cc_kpa=10, cenario="tipico", tabela=None, limiar=90):
     soma = camadas.reduce(ee.Reducer.sum()).rename("cad_0_100")
     # Mesma máscara em todas as bandas: a agregação divide pela fração válida de C2.
     return ee.Image.cat([c2, zef, soma, camadas.select("cad_090_100")]).updateMask(zef.mask())
+
+
+PROFUNDIDADES_CALENDARIO = (30, 60, 80, 95, 100)
+
+
+def irrigado(ano):
+    """1 onde o mapa de sistemas de irrigação (Col. 11) tem qualquer classe no ano."""
+    img = ee.Image(RAIZ_LULC + "mapbiomas_brazil_collection11_agriculture_irrigation_systems_v1")
+    return img.select(f"classification_{ano}").gt(0).unmask(0).rename("irrigado")
+
+
+def segunda_safra(ano):
+    """1 onde o mapa de 2ª safra (Col. 11) tem o valor 41 (2ª safra presente, sobretudo milho)."""
+    img = ee.Image(RAIZ_LULC + "mapbiomas_brazil_collection11_agriculture_second_crop_v1")
+    return img.select(f"classification_{ano}").eq(41).unmask(0).rename("segunda_safra")
+
+
+def cad_c2_componentes(ano, cc_kpa=10, tabela=None, limiar=90, profundidades=PROFUNDIDADES_CALENDARIO):
+    """Componentes para a CAD mensal com calendário de soja (T2b) e sem irrigados (T2c).
+
+    Bandas (0 fora do grupo; a agregação por média dá somas por célula):
+    - valido: pixel com z_raiz, não irrigado;
+    - A: C2 (z_raiz típico) dos pixels válidos que não são soja (classe 39);
+    - K_s2_<d>, K_s1_<d>: CAD integrada até min(d, prof. efetiva), em pixels de soja
+      com 2ª safra (s2) e sem (s1);
+    - irrigado: pixel irrigado (qualquer classe).
+    """
+    classe = cobertura(ano)
+    camadas = cad_camadas(cc_kpa)
+    pe = prof_efetiva(limiar)
+    zr = z_raiz(classe, tabela, "tipico")
+    irr = irrigado(ano)
+    valido = zr.mask().And(irr.Not())
+    soja = classe.eq(39)
+    s2 = segunda_safra(ano)
+
+    def integral(z):
+        partes = [camadas.select(f"cad_{c}").multiply(z.subtract(10 * i).divide(10).clamp(0, 1)).rename("cad")
+                  for i, c in enumerate(CAMADAS)]
+        return ee.ImageCollection(partes).sum()
+
+    c2 = integral(zr.min(pe))
+    bandas = [valido.rename("valido").toFloat(),
+              c2.updateMask(valido.And(soja.Not())).unmask(0).rename("A")]
+    for d in profundidades:
+        k = integral(pe.min(d))
+        bandas.append(k.updateMask(valido.And(soja).And(s2)).unmask(0).rename(f"K_s2_{d}"))
+        bandas.append(k.updateMask(valido.And(soja).And(s2.Not())).unmask(0).rename(f"K_s1_{d}"))
+    bandas.append(irr.toFloat())
+    return ee.Image.cat(bandas).toFloat()
