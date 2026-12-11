@@ -26,3 +26,17 @@ pta/
 
 # logs da fila (fila.sh)
 logs/
+
+# relatório: PDF e zip do Overleaf são gerados a partir dos fontes
+relatorio/*.pdf
+relatorio/*.zip
+relatorio/*.aux
+relatorio/*.log
+relatorio/*.bbl
+relatorio/*.blg
+relatorio/*.fls
+relatorio/*.fdb_latexmk
+relatorio/*.out
+relatorio/*.toc
+relatorio/*.lof
+relatorio/*.lot

@@ -1,0 +1,613 @@
+% Relatório técnico do projeto bhc-solo. Compilar com pdfLaTeX + BibTeX (Overleaf: compilador pdfLaTeX).
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{xcolor}
+\usepackage{xspace}
+\usepackage[hidelinks]{hyperref}
+\usepackage[alf,abnt-emphasize=bf]{abntex2cite} % depois do hyperref
+
+\graphicspath{{figuras/}}
+\newcommand{\mm}{\ensuremath{\,\mathrm{mm}}\xspace}
+\newcommand{\pendente}[1]{\textcolor{red}{[#1]}}
+
+\title{Balanço hídrico climatológico sequencial com a capacidade de água disponível do solo do MapBiomas na Região Sul do Brasil\\[4pt]
+\large Relatório técnico de andamento do projeto bhc-solo}
+\author{Fabrício Correia de Oliveira\\
+Universidade Tecnológica Federal do Paraná (UTFPR), Campus Santa Helena}
+\date{Dezembro de 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+\noindent
+A capacidade de água disponível (CAD) costuma entrar no balanço hídrico climatológico como um valor único, em geral 100\mm, sem relação com o solo de cada local. O objetivo deste trabalho foi estabelecer o balanço hídrico climatológico sequencial mensal de Thornthwaite e Mather para a Região Sul do Brasil (Paraná, Santa Catarina e Rio Grande do Sul) em grade de 0,01°, de 1961 a 2025, com a CAD derivada da granulometria do MapBiomas Solo Coleção 4, de funções de pedotransferência brasileiras e da profundidade de raízes por classe de cobertura do MapBiomas Coleção 11, e quantificar como essa CAD altera a deficiência hídrica e os eventos de seca no solo. Foram comparados três cenários: CAD fixa de 100\mm (C1), CAD do solo de 0 a 100\,cm limitada pelas raízes (C2) e CAD até a rocha (C3). A CAD do C2 teve mediana de 116, 127 e 135\mm no PR, em SC e no RS. Passar de C1 para C2 reduziu a deficiência hídrica média de 1991 a 2020 em 4,7\mm/ano no PR, 4,7\mm/ano em SC e 14,0\mm/ano no RS. O cenário C3 reduziu a deficiência a 20, 5 e 18\mm/ano e aumentou o tempo de propagação da seca meteorológica para o solo de 1 para 3 meses no PR e de 2 para 6 meses no RS (medianas). No PR, a profundidade de raízes mínima e o calendário de raízes da soja aumentaram a deficiência em 15 e 12\mm/ano, mais que a troca de C1 por C2.
+
+\medskip
+\noindent\textbf{Palavras-chave:} capacidade de água disponível; função de pedotransferência; MapBiomas; Thornthwaite e Mather; seca no solo.
+\end{abstract}
+
+\clearpage
+\tableofcontents
+\listoffigures
+\listoftables
+\clearpage
+
+% =====================================================================
+\section{Introdução}
+
+O balanço hídrico climatológico (BHC) de \citeonline{thornthwaite1955} contabiliza, mês a mês, a entrada de água pela precipitação, a saída pela evapotranspiração e a variação do armazenamento no solo até um teto, a capacidade de água disponível (CAD). Os mapas de deficiência e excedente hídricos usados no Brasil, como os de \citeonline{sentelhas2008}, e produtos globais como o TerraClimate \cite{abatzoglou2018} precisam fixar essa CAD. No TerraClimate ela vem de uma capacidade de armazenamento da zona radicular a 0,5° \cite{wangerlandsson2016}. Em escala de município ou de bacia, a CAD costuma ser tratada como constante, ainda que dependa da textura do solo, da profundidade explorada pelas raízes e da profundidade até a rocha.
+
+A Coleção 4 do MapBiomas Solo trouxe a granulometria (areia, silte e argila) em dez camadas de 10\,cm, de 0 a 100\,cm, a 30\,m para todo o país \cite{mapbiomassolo}. Combinada a funções de pedotransferência (PTF) desenvolvidas com solos brasileiros \cite{hufdosreis2024iswcr,hufdosreis2024sciagric} e à cobertura anual do MapBiomas \cite{souza2020}, essa base permite calcular a CAD pixel a pixel e verificar quanto a escolha da CAD muda a deficiência hídrica, o excedente e a caracterização das secas.
+
+O objetivo deste trabalho foi estabelecer o BHC sequencial mensal para a Região Sul do Brasil, de 1961 a 2025, com a CAD do solo derivada do MapBiomas, e quantificar o efeito dessa CAD sobre a deficiência hídrica (DEF), o excedente hídrico (EXC) e os eventos de seca no solo, em comparação com a CAD fixa de 100\mm e com a CAD até a rocha. Este relatório documenta a metodologia e os resultados obtidos até dezembro de 2026, com o Paraná como piloto e a extensão para Santa Catarina e o Rio Grande do Sul.
+
+% =====================================================================
+\section{Material e métodos}
+
+\subsection{Área de estudo e grade de cálculo}
+
+A área de estudo compreende os estados do Paraná (PR), de Santa Catarina (SC) e do Rio Grande do Sul (RS). Todos os cálculos foram feitos em grade regular de 0,01° (cerca de 1\,km) em coordenadas geográficas (EPSG:4326). O PR foi a área piloto, em que todas as etapas e conferências foram feitas primeiro. A Tabela~\ref{tab:pixels} resume o número de células por estado.
+
+\begin{table}[H]
+\centering
+\caption{Células de 0,01° por estado e células sem CAD (área urbana e corpos d'água).}
+\label{tab:pixels}
+\begin{tabular}{lrrr}
+\toprule
+Estado & Células na UF & Células com BHC & Sem CAD (\%) \\
+\midrule
+Paraná & 176\,996 & 175\,748 & 0,70 \\
+Santa Catarina & 86\,622 & 86\,295 & 0,37 \\
+Rio Grande do Sul & 251\,791 & 244\,802 & 2,77 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Fontes de dados}
+
+A Tabela~\ref{tab:dados} lista as bases usadas. Todas foram lidas no Google Earth Engine, exceto a profundidade até a rocha, recortada do arquivo global do SoilGrids. O projeto do Google Cloud usado foi o \texttt{mapbiomas-brazil}.
+
+\begin{table}[H]
+\centering
+\caption{Bases de dados usadas.}
+\label{tab:dados}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.6cm}}
+\toprule
+Variável & Fonte & Resolução \\
+\midrule
+Areia, silte e argila (10 camadas, 0 a 100\,cm); pedregosidade & MapBiomas Solo Coleção 4 \cite{mapbiomassolo} & 30\,m \\
+Cobertura e uso da terra, 2ª safra, sistemas de irrigação & MapBiomas Coleção 11, ano de 2025 \cite{souza2020} & 30\,m \\
+Precipitação (P) e evapotranspiração de referência (ETo, Penman-Monteith FAO-56) & BR-DWGD \cite{xavier2022}, agregada de diária para mensal, 1961-01 a 2025-12 & 0,1° \\
+Profundidade até a rocha & SoilGrids 2017, BDTICM \cite{shangguan2017} & 250\,m \\
+CAD de referência & ANA/UFPR \cite{anaawc} & polígonos \\
+Balanço hídrico de comparação & TerraClimate \cite{abatzoglou2018} & 1/24° \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Retenção de água e CAD por camada}
+
+O teor de água na capacidade de campo ($\theta_{cc}$) e no ponto de murcha permanente ($\theta_{pmp}$) foi estimado por PTFs que usam apenas a textura, porque o MapBiomas Solo fornece somente areia, silte e argila. Foram adotadas as PTFs pontuais recalibradas de \citeonline{hufdosreis2024iswcr}, ajustadas com as bases UNSODA e HYBRAS. A capacidade de campo foi tomada a $-10$\,kPa:
+\begin{equation}
+\theta_{cc} = 0{,}379717 - 0{,}002157\,S_a + 0{,}001553\,C_l
+\label{eq:cc}
+\end{equation}
+\begin{equation}
+\theta_{pmp} = 0{,}0981397 - 0{,}0005522\,S_a + 0{,}0039005\,C_l - 0{,}001\,\rho_b
+\label{eq:pmp}
+\end{equation}
+em que: $\theta_{cc}$ e $\theta_{pmp}$, umidade volumétrica a $-10$ e $-1500$\,kPa (cm$^3$\,cm$^{-3}$); $S_a$ e $C_l$, teores de areia e argila (\%); $\rho_b$, densidade do solo (g\,cm$^{-3}$).
+
+A densidade do solo foi estimada pela PTF-1 de \citeonline{hufdosreis2024sciagric}, ajustada com 3\,050 amostras brasileiras:
+\begin{equation}
+\rho_b = 1{,}286 + 3{,}208\times10^{-3}\,S_a - 2{,}013\times10^{-3}\,C_l
+\label{eq:rhob}
+\end{equation}
+
+As frações granulométricas de cada camada foram reescaladas para somar 100\,\%, porque o MapBiomas as arredonda para inteiros. A CAD de cada camada $i$ é:
+\begin{equation}
+\mathrm{CAD}_i = \max\!\left(\theta_{cc,i} - \theta_{pmp,i},\,0\right)\,\Delta z_i
+\label{eq:cadcamada}
+\end{equation}
+em que: $\mathrm{CAD}_i$, CAD da camada (mm); $\Delta z_i$, espessura da camada (100\,mm).
+
+A escolha de $-10$\,kPa para a capacidade de campo foi a decisão mais sensível do método. Com $-33$\,kPa, a CAD média de 0 a 100\,cm no PR, ponderada pela área dos polígonos do mapa da ANA/UFPR, foi de 72,4\,mm\,m$^{-1}$, contra 112,4\,mm\,m$^{-1}$ da ANA/UFPR. Com $-10$\,kPa, foi de 115,9\,mm\,m$^{-1}$. As alternativas para a análise de incerteza são a densidade de \citeonline{benites2006} (modelo 7) e a PTF de classe textural de \citeonline{ottoni2018}.
+
+\subsection{Profundidade efetiva e cenários de CAD}
+
+A profundidade efetiva de raízes ($z_{ef}$) é o menor valor entre a profundidade de raízes da classe de cobertura ($z_{raiz}$) e a profundidade em que a pedregosidade do MapBiomas Solo atinge 90\,\% ($z_{ped}$), que tem teto de 100\,cm:
+\begin{equation}
+z_{ef} = \min\left(z_{raiz},\, z_{ped}\right)
+\label{eq:zef}
+\end{equation}
+
+A CAD foi integrada do topo até $z_{ef}$, com a fração da camada parcialmente ocupada:
+\begin{equation}
+\mathrm{CAD}(z) = \sum_{i=1}^{10} \mathrm{CAD}_i \,\min\!\left[\max\!\left(\frac{z - z_{i}^{topo}}{\Delta z_i},\,0\right),\,1\right]
+\label{eq:cadint}
+\end{equation}
+em que: $z$, profundidade de integração (cm); $z_i^{topo}$, profundidade do topo da camada $i$ (cm).
+
+Foram definidos três cenários:
+\begin{align}
+\mathrm{C1} &= 100\mm \label{eq:c1}\\
+\mathrm{C2} &= \mathrm{CAD}(z_{ef}) \label{eq:c2}\\
+\mathrm{C3} &= \mathrm{CAD}(100\,\mathrm{cm}) + \frac{\mathrm{CAD}_{10}}{10}\,\max\left(z_{roc} - 100,\,0\right) \label{eq:c3}
+\end{align}
+em que: $z_{roc}$, profundidade até a rocha (cm) do SoilGrids \cite{shangguan2017}, média dos pixels de 250\,m na célula; $\mathrm{CAD}_{10}$, CAD da camada de 90 a 100\,cm, estendida com a mesma retenção até a rocha.
+
+O C3 não representa a água acessível às plantas. Ele funciona como controle, o limite superior do armazenamento do regolito. O MapBiomas Solo Coleção 4 não traz profundidade até a rocha, apenas a pedregosidade, com teto de 100\,cm em cerca de 98\,\% do PR, e por isso o C3 usou o SoilGrids. Nos afloramentos rochosos, $z_{raiz}=0$ e a CAD é nula nos três cenários. A CAD foi calculada a 30\,m e agregada para 0,01° pela média dos pixels válidos da célula. Áreas urbanas, corpos d'água, mineração e outras áreas sem vegetação não têm $z_{raiz}$ e ficaram sem CAD. Uma célula de 0,01° só fica sem dado quando não tem nenhum pixel de 30\,m com vegetação.
+
+\subsection{Profundidade de raízes por classe de cobertura}
+
+A Tabela~\ref{tab:zraiz} traz a profundidade de raízes por classe do MapBiomas Coleção 11. Nas lavouras e pastagens foram usadas as faixas da Tabela 22 do FAO-56 \cite{allen1998}, com o valor típico igual ao ponto médio. Nas formações naturais e na silvicultura foram usadas as profundidades máximas por bioma de \citeonline{canadell1996}. Como o solo do MapBiomas termina em 100\,cm, valores acima disso só afetam o C2 por meio da Equação~\eqref{eq:zef}.
+
+\begin{table}[H]
+\centering
+\caption{Profundidade de raízes por classe do MapBiomas Coleção 11 (m).}
+\label{tab:zraiz}
+\small
+\begin{tabular}{rlrrrl}
+\toprule
+Código & Classe & Mín. & Máx. & Típico & Fonte \\
+\midrule
+39 & Soja & 0,6 & 1,3 & 0,95 & FAO-56 \\
+20 & Cana & 1,2 & 2,0 & 1,6 & FAO-56 \\
+40 & Arroz & 0,5 & 1,0 & 0,75 & FAO-56 \\
+41 & Outras lavouras temporárias (milho) & 1,0 & 1,7 & 1,35 & FAO-56 \\
+46 & Café & 0,9 & 1,5 & 1,2 & FAO-56 \\
+47 & Citros & 1,2 & 1,5 & 1,35 & FAO-56 \\
+15 & Pastagem & 0,5 & 1,5 & 1,0 & FAO-56 \\
+21 & Mosaico de usos (como pastagem) & 0,5 & 1,5 & 1,0 & FAO-56 \\
+9 & Silvicultura & 7,0 & 7,0 & 7,0 & Canadell et al. (1996) \\
+3 & Formação florestal & 7,3 & 7,3 & 7,3 & Canadell et al. (1996) \\
+49 & Restinga arbórea & 7,3 & 7,3 & 7,3 & Canadell et al. (1996) \\
+4 & Formação savânica & 15,0 & 15,0 & 15,0 & Canadell et al. (1996) \\
+12 & Formação campestre & 15,0 & 15,0 & 15,0 & Canadell et al. (1996) \\
+29 & Afloramento rochoso & 0 & 0 & 0 & CAD nula \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Calendário de raízes da soja e máscara de irrigação}
+
+Nas áreas de soja (classe 39), a CAD do C2 foi também calculada mês a mês, com $z_{raiz}$ variando segundo o calendário da Tabela~\ref{tab:calendario}. O produto de 2ª safra do MapBiomas Coleção 11 separou a soja seguida de milho da soja seguida de pousio. Os pixels irrigados segundo o mapa de sistemas de irrigação da Coleção 11 foram excluídos dessa comparação. Esse cenário, chamado C2cal, foi comparado ao C2fixo, que tem a mesma máscara e a CAD constante do C2. Quando a CAD diminui de um mês para o outro, o armazenamento acima da nova CAD sai da zona radicular e é contado como excedente, o que mantém o fechamento de massa.
+
+\begin{table}[H]
+\centering
+\caption{Calendário mensal de profundidade de raízes nas áreas de soja do PR (m).}
+\label{tab:calendario}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccccccccccc}
+\toprule
+Sucessão & Jan & Fev & Mar & Abr & Mai & Jun & Jul & Ago & Set & Out & Nov & Dez \\
+\midrule
+Soja e milho 2ª safra & 0,95 & 0,30 & 0,80 & 1,35 & 1,35 & 1,35 & 0,30 & 0,30 & 0,30 & 0,30 & 0,60 & 0,95 \\
+Soja e pousio & 0,95 & 0,95 & 0,30 & 0,30 & 0,30 & 0,30 & 0,30 & 0,30 & 0,30 & 0,30 & 0,60 & 0,95 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Clima e interpolação para a grade de 0,01°}
+
+A precipitação e a ETo diárias do BR-DWGD \cite{xavier2022} foram somadas por mês de 1961-01 a 2025-12 (780 meses) na grade original de 0,1°, sem falhas nos 1\,849 pontos do PR. Para levar o clima à grade de 0,01°, cada célula fina recebeu a interpolação bilinear dos quatro centros de 0,1° mais próximos:
+\begin{equation}
+X_f = \frac{\sum_{k=1}^{4} w_k\, m_k\, X_k}{\sum_{k=1}^{4} w_k\, m_k},\qquad
+w_k \in \left\{(1-t_y)(1-t_x),\ (1-t_y)\,t_x,\ t_y(1-t_x),\ t_y\,t_x\right\}
+\label{eq:bilinear}
+\end{equation}
+em que: $X_f$, valor mensal de P ou ETo na célula fina (mm); $X_k$, valor no centro $k$ da grade de 0,1°; $t_x$ e $t_y$, posições fracionárias da célula fina entre os centros (0 a 1); $m_k$, 1 se o centro $k$ tem dado e 0 caso contrário.
+
+O termo $m_k$ renormaliza os pesos na borda dos estados, onde parte dos centros cai fora da área com dado. Uma primeira versão usou o vizinho mais próximo, que repetia o mesmo clima em blocos de cerca de 10\,km. A interpolação bilinear mudou pouco as médias (DEF do C2 no PR de 90,9 para 89,8\mm/ano) e eliminou esses blocos dos mapas.
+
+\subsection{Balanço hídrico sequencial}
+
+O BHC sequencial mensal de \citeonline{thornthwaite1955} foi calculado em cada célula para os três cenários. Com $D_t = P_t - \mathrm{ETo}_t$ e o armazenamento do mês anterior $\mathrm{ARM}_{t-1}$, nos meses com $D_t \ge 0$:
+\begin{align}
+\mathrm{ARM}_t &= \min\left(\mathrm{ARM}_{t-1} + D_t,\ \mathrm{CAD}\right) \label{eq:armumido}\\
+\mathrm{ETR}_t &= \mathrm{ETo}_t,\qquad \mathrm{DEF}_t = 0 \label{eq:etrumido}\\
+\mathrm{EXC}_t &= \max\left(\mathrm{ARM}_{t-1} + D_t - \mathrm{CAD},\ 0\right) \label{eq:exc}
+\end{align}
+e nos meses com $D_t < 0$:
+\begin{align}
+\mathrm{ARM}_t &= \mathrm{ARM}_{t-1}\,\exp\!\left(\frac{D_t}{\mathrm{CAD}}\right) \label{eq:armseco}\\
+\mathrm{ETR}_t &= P_t + \left(\mathrm{ARM}_{t-1} - \mathrm{ARM}_t\right) \label{eq:etrseco}\\
+\mathrm{DEF}_t &= \mathrm{ETo}_t - \mathrm{ETR}_t,\qquad \mathrm{EXC}_t = 0 \label{eq:def}
+\end{align}
+em que: ARM, armazenamento de água no solo (mm); ETR, evapotranspiração real (mm); DEF, deficiência hídrica (mm); EXC, excedente hídrico (mm). Com CAD nula, $\mathrm{ETR}_t = \min(P_t, \mathrm{ETo}_t)$.
+
+O armazenamento inicial partiu de $\mathrm{ARM}=\mathrm{CAD}$ e os três primeiros anos foram repetidos até o ARM de dezembro variar menos de 0,1\mm (aquecimento). O cálculo usou a função \texttt{sequential\_water\_balance\_grid} da biblioteca \texttt{agrometeorologiapy} 1.6.0, conferida contra uma implementação de referência (oráculo) escrita para este projeto. A auditoria encontrou dois erros e a falta do modo sequencial e da CAD nula na biblioteca, corrigidos na versão 1.6.0. Em cada célula foi verificado o fechamento de massa:
+\begin{equation}
+\sum_t P_t = \sum_t \mathrm{ETR}_t + \sum_t \mathrm{EXC}_t + \left(\mathrm{ARM}_{fim} - \mathrm{ARM}_{0}\right)
+\label{eq:massa}
+\end{equation}
+O maior resíduo encontrado nos três estados e em todos os cenários foi de $2\times10^{-10}$\mm. As médias anuais foram calculadas para a normal de 1991 a 2020.
+
+\subsection{Índices de seca, eventos e propagação}
+
+O índice padronizado de precipitação (SPI) foi calculado com a distribuição gama e probabilidade de zeros \cite{mckee1993}, e o índice padronizado de precipitação e evapotranspiração (SPEI), com a distribuição log-logística de três parâmetros ajustada por momentos ponderados por probabilidade \cite{vicenteserrano2010}. Ambos foram calculados para escalas de $k=1$ a 12 meses na grade de 0,1°, com calibração de 1991 a 2020 por mês do calendário, e levados a 0,01° pela Equação~\eqref{eq:bilinear}.
+
+A seca no solo foi representada pelo índice padronizado de umidade do solo (SSMI), calculado sobre o armazenamento relativo $\mathrm{ARM}/\mathrm{CAD}$, para que os cenários com CAD diferentes fossem comparáveis. O SSMI é não paramétrico. Para cada mês do calendário, a posição do valor na amostra de calibração (1991 a 2020) foi convertida em probabilidade pela fórmula de \citeonline{gringorten1963} e depois em escore normal padrão:
+\begin{equation}
+p = \frac{r - 0{,}44}{n + 0{,}12},\qquad \mathrm{SSMI} = \Phi^{-1}(p)
+\label{eq:ssmi}
+\end{equation}
+em que: $r$, posição do valor na amostra de calibração (empates recebem a posição média); $n$, número de anos de calibração; $\Phi^{-1}$, inversa da distribuição normal padrão.
+
+Os eventos de seca foram identificados pela teoria de corridas \cite{yevjevich1967}, como sequências de meses com índice abaixo de $-1$, de 1961 a 2025. Para cada evento $j$ com duração $D_j$ (meses):
+\begin{equation}
+S_j = \sum_{t \in j} \left(-1 - I_t\right),\qquad I_j = \frac{S_j}{D_j}
+\label{eq:eventos}
+\end{equation}
+em que: $S_j$, severidade; $I_t$, valor do índice no mês $t$; $I_j$, intensidade. Por célula foram calculados o número de eventos por ano, a duração média e máxima, a severidade média e a intensidade média, para o SSMI de cada cenário e para o SPEI-3.
+
+O tempo de propagação da seca meteorológica para o solo foi definido, como em \citeonline{feng2024}, pela escala $k$ do SPEI-$k$ com a maior correlação de Pearson com o SSMI, para $k$ de 1 a 12 meses.
+
+\subsection{Conferências e análises de sensibilidade}
+
+Foram feitas três conferências. (i) A CAD de 0 a 100\,cm foi comparada, por polígono e por célula, com o mapa de CAD da ANA/UFPR \cite{anaawc}, no PR (P-05 e T9). (ii) Em oito pontos do PR, a P, a ETo, a ETR e a DEF médias de 1991 a 2020 do C2 foram comparadas às do TerraClimate \cite{abatzoglou2018}, que também usa o método de Thornthwaite e Mather (A-02). (iii) Foi verificado o fechamento de massa da Equação~\eqref{eq:massa} em todas as células (A-01).
+
+As análises de sensibilidade foram: (i) o C2 com a profundidade de raízes mínima e máxima da Tabela~\ref{tab:zraiz} (P-08); e (ii) o calendário de raízes da soja (C2cal contra C2fixo, T2b).
+
+\subsection{Implementação}
+
+O código foi escrito em Python 3.12 no pacote \texttt{bhc\_solo}, com 76 testes automatizados (oráculo do BHC, PTFs, CAD, índices e interpolação). A CAD foi calculada no Google Earth Engine e o BHC e os índices, localmente, em blocos de pixels. Os resultados intermediários estão na \textit{release} \texttt{dados-sul-v0.2} do repositório \texttt{fcoliveira-utfpr/uses\_bhc\_br} no GitHub (44 arquivos, 4,0\,GB).
+
+% =====================================================================
+\section{Resultados e discussão}
+
+\subsection{Capacidade de água disponível}
+
+A CAD do C2 variou pouco entre as células, com mediana de 116\mm no PR, 127\mm em SC e 135\mm no RS (Tabela~\ref{tab:cad}). Nos três estados, os percentis 5 e 95 ficaram entre 87 e 151\mm. A profundidade efetiva ficou perto de 100\,cm em quase todo o território (mediana de 99\,cm no PR e no RS e de 100\,cm em SC). As raízes das lavouras e pastagens chegam a 1\,m ou mais, e o MapBiomas Solo termina em 100\,cm. Na prática, o teto do C2 é a CAD de 0 a 100\,cm, e a profundidade de raízes só limita a CAD nas classes de raízes rasas, como o arroz e a soja nos meses do calendário.
+
+\begin{table}[H]
+\centering
+\caption{CAD dos cenários C2 e C3 e profundidade até a rocha por estado (percentis entre as células de 0,01°).}
+\label{tab:cad}
+\small
+\begin{tabular}{llrrrrr}
+\toprule
+Estado & Variável & Média & p5 & p50 & p95 & Máx. \\
+\midrule
+\multirow{3}{*}{PR} & CAD C2 (mm) & 114 & 87 & 116 & 135 & 154 \\
+ & CAD C3 (mm) & 1\,188 & 614 & 1\,114 & 2\,023 & 5\,955 \\
+ & Rocha (m) & & 5,8 & 9,9 & 18,6 & 52,9 \\
+\midrule
+\multirow{3}{*}{SC} & CAD C2 (mm) & 126 & 105 & 127 & 141 & 156 \\
+ & CAD C3 (mm) & 1\,221 & 674 & 1\,089 & 2\,272 & 6\,679 \\
+ & Rocha (m) & & 5,7 & 9,1 & 18,7 & 54,9 \\
+\midrule
+\multirow{3}{*}{RS} & CAD C2 (mm) & 130 & 99 & 135 & 151 & 169 \\
+ & CAD C3 (mm) & 1\,878 & 679 & 1\,453 & 4\,590 & 8\,853 \\
+ & Rocha (m) & & 5,9 & 11,4 & 33,1 & 72,2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+No PR, os menores valores ficaram no oeste do estado (Figura~\ref{fig:entradas}). No arenito Caiuá, no noroeste, a PTF com $-10$\,kPa atribuiu ao solo com 73\,\% de areia uma CAD de 119\,mm\,m$^{-1}$, quase igual à de um Latossolo argiloso (123\,mm\,m$^{-1}$). A Equação~\eqref{eq:cc} reduz $\theta_{cc}$ com a areia, mas a Equação~\eqref{eq:pmp} reduz $\theta_{pmp}$ quase na mesma proporção, e a diferença entre as duas varia pouco com a textura. A profundidade até a rocha do SoilGrids nunca ficou abaixo de 2\,m nos três estados, com mediana de 9 a 11\,m. Com a retenção da camada de 90 a 100\,cm estendida até a rocha, o C3 chegou a valores da ordem de 10$^3$\mm.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{pr_entradas.png}
+\caption{Entradas do balanço hídrico no Paraná, grade de 0,01°: CAD do C2, CAD do C3 (escala logarítmica), profundidade efetiva de raízes e profundidade até a rocha.}
+\label{fig:entradas}
+\end{figure}
+
+Em relação ao mapa da ANA/UFPR, a CAD de 0 a 100\,cm calculada com $-10$\,kPa teve média próxima (115,9 contra 112,4\,mm\,m$^{-1}$, ponderada pela área de 1\,759 polígonos), mas variabilidade bem menor (desvio padrão de 11,3 contra 27,4\,mm\,m$^{-1}$) e correlação baixa ($r = 0{,}34$) entre polígonos (Figura~\ref{fig:validacao}, à esquerda). Célula a célula, a diferença teve média de $-7$\,mm\,m$^{-1}$ e percentis 5 e 95 de $-41$ e $+60$\,mm\,m$^{-1}$ (Figura~\ref{fig:t9}). A maior diferença positiva ficou no arenito Caiuá, onde a ANA/UFPR atribui cerca de 55\,mm\,m$^{-1}$. A PTF usada só recebe textura e não distingue a estrutura nem a mineralogia que separam esses solos, o que explica a amplitude menor da CAD calculada.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{t9_dif_cad_ana_pr.png}
+\caption{Diferença entre a CAD de 0 a 100\,cm calculada (MapBiomas Solo e PTF a $-10$\,kPa) e a CAD da ANA/UFPR no Paraná (mm\,m$^{-1}$).}
+\label{fig:t9}
+\end{figure}
+
+\subsection{Balanço hídrico climatológico de 1991 a 2020}
+
+No PR, a precipitação média de 1991 a 2020 foi de 1\,707\mm/ano e a ETo, de 1\,207\mm/ano (Figura~\ref{fig:climatologia}). A ETo foi maior no noroeste, onde chegou a 1\,400\mm/ano, e menor no leste, abaixo de 1\,000\mm/ano. A DEF do C2 acompanhou a ETo: passou de 200\mm/ano no extremo noroeste e ficou abaixo de 30\mm/ano no Planalto e no litoral, com média estadual de 89,8\mm/ano. O EXC teve média de 590,5\mm/ano e máximos no litoral, acima de 1\,000\mm/ano.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{pr_climatologia.png}
+\caption{Balanço hídrico climatológico de 1991 a 2020 no Paraná, cenário C2: precipitação, ETo, P menos ETo, ETR, DEF e EXC (mm/ano).}
+\label{fig:climatologia}
+\end{figure}
+
+O regime mensal separa os estados (Figura~\ref{fig:ciclo}). No PR, a deficiência se concentra de julho a dezembro, com máximo em agosto e setembro, quando a precipitação de agosto (cerca de 78\mm) fica abaixo da ETo. No RS, a deficiência ocorre no verão, de dezembro a março, porque a ETo de janeiro supera 150\mm e a precipitação se distribui de forma mais uniforme ao longo do ano. Em SC, a precipitação supera a ETo em todos os meses na média estadual, e a DEF do C2 foi de 29,5\mm/ano.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{sul_ciclo_mensal.png}
+\caption{Balanço hídrico mensal médio de 1991 a 2020 no cenário C2, média de cada estado. A área sombreada entre ETo e ETR é a DEF.}
+\label{fig:ciclo}
+\end{figure}
+
+\subsection{Efeito da CAD no balanço hídrico}
+
+A Tabela~\ref{tab:bhc} resume o efeito dos cenários. A troca da CAD fixa de 100\mm (C1) pela CAD do solo (C2) reduziu a DEF média em 4,7\mm/ano no PR (5,0\,\%), 4,7\mm/ano em SC (13,7\,\%) e 14,0\mm/ano no RS (11,7\,\%). A redução foi maior no RS porque a CAD do C2 ali é a mais alta (mediana de 135\mm) e o déficit ocorre no verão, quando um reservatório maior adia o esgotamento do solo. O EXC caiu na mesma quantidade, pela Equação~\eqref{eq:massa}: a água a mais retida no solo deixa de escoar e é evapotranspirada.
+
+\begin{table}[H]
+\centering
+\caption{Balanço hídrico médio de 1991 a 2020 (mm/ano) e eventos de seca no solo (SSMI $< -1$) de 1961 a 2025, médias por estado.}
+\label{tab:bhc}
+\small
+\begin{tabular}{llrrrrrrr}
+\toprule
+UF & Cenário & ETR & DEF & EXC & Eventos/ano & Duração (meses) & Severidade & $k$ (meses) \\
+\midrule
+\multirow{4}{*}{PR} & C1 & 1\,112 & 94,5 & 595 & 1,01 & 1,95 & 1,21 & 1 \\
+ & C2 & 1\,117 & 89,8 & 591 & 0,99 & 1,98 & 1,24 & 1 \\
+ & C3 & 1\,187 & 19,9 & 527 & 0,72 & 3,63 & 2,87 & 3 \\
+ & SPEI-3 & & & & 1,46 & 2,00 & 2,02 & \\
+\midrule
+\multirow{4}{*}{SC} & C1 & 1\,031 & 34,2 & 743 & 1,11 & 1,73 & 1,11 & 1 \\
+ & C2 & 1\,036 & 29,5 & 739 & 1,08 & 1,78 & 1,14 & 1 \\
+ & C3 & 1\,060 & 5,0 & 715 & 0,95 & 2,14 & 1,39 & 1 \\
+ & SPEI-3 & & & & 1,32 & 2,14 & 1,85 & \\
+\midrule
+\multirow{4}{*}{RS} & C1 & 1\,047 & 119,7 & 614 & 1,05 & 1,93 & 1,24 & 1 \\
+ & C2 & 1\,061 & 105,7 & 601 & 1,01 & 2,04 & 1,31 & 2 \\
+ & C3 & 1\,150 & 17,5 & 515 & 0,71 & 3,47 & 2,22 & 6 \\
+ & SPEI-3 & & & & 1,58 & 2,14 & 2,75 & \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+\footnotesize $k$: mediana entre as células da escala do SPEI-$k$ mais correlacionada com o SSMI.
+\end{table}
+
+A média esconde sinais opostos. No PR, a DEF aumentou de C1 para C2 em 22\,\% das células, com percentis 5 e 95 da diferença de $-15{,}0$ e $+8{,}2$\mm/ano (Figura~\ref{fig:difc2c1}). Os aumentos se concentraram no oeste, onde a CAD do C2 fica abaixo de 100\mm, e as reduções no norte e no centro-leste. Em SC e no RS, a DEF aumentou em apenas 3\,\% e 6\,\% das células, porque a CAD do C2 supera 100\mm em quase todo o território.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{pr_dif_C2_C1.png}
+\caption{Diferenças entre os cenários C2 e C1 no Paraná: DEF e EXC anuais de 1991 a 2020, número de eventos de SSMI $< -1$ por ano e duração média dos eventos de 1961 a 2025. Vermelho indica condição mais seca no C2.}
+\label{fig:difc2c1}
+\end{figure}
+
+O C3 reduziu a DEF a 19,9\mm/ano no PR, 5,0 em SC e 17,5 no RS, com redução média em relação ao C2 de 69,9, 24,5 e 88,2\mm/ano (Figura~\ref{fig:difc3c2}). Com CAD da ordem de 10$^3$\mm, o solo quase não se esvazia na escala de um ano, a ETR se aproxima da ETo e o déficit é suprimido. Esse resultado era esperado e confirma que o C3 serve como limite superior do armazenamento do regolito, e não como estimativa da água disponível para as culturas.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{pr_dif_C3_C2.png}
+\caption{Diferenças entre os cenários C3 e C2 no Paraná. Vermelho indica condição mais seca no C3.}
+\label{fig:difc3c2}
+\end{figure}
+
+\subsection{Eventos de seca e tampão edáfico}
+
+O SSMI registrou menos eventos de seca que o SPEI-3 em todos os estados: no C2, 0,99 evento por ano no PR, contra 1,46 do SPEI-3 (Figura~\ref{fig:seca}). O solo filtra as secas meteorológicas curtas, que não chegam a esvaziar o armazenamento. Entre C1 e C2, a frequência e a duração dos eventos de SSMI mudaram pouco (no PR, de 1,01 para 0,99 evento por ano e de 1,95 para 1,98 mês). No C3, a frequência caiu para 0,72 evento por ano no PR e 0,71 no RS, e a duração média quase dobrou (3,63 e 3,47 meses). A duração máxima média por célula passou de 8,7 meses no C2 para 24,5 meses no C3 no PR. Com mais água armazenada, a seca no solo demora mais a começar e também a terminar.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{pr_seca.png}
+\caption{Eventos de seca com índice abaixo de $-1$ de 1961 a 2025 no Paraná: frequência, duração média e severidade média para a seca meteorológica (SPEI-3, linha de cima) e no solo (SSMI do C2, linha de baixo).}
+\label{fig:seca}
+\end{figure}
+
+O tempo de propagação da seca meteorológica para o solo foi de 1 mês na mediana do PR e de SC nos cenários C1 e C2, e de 2 meses no RS no C2 (Tabela~\ref{tab:bhc}). No C3, a mediana passou a 3 meses no PR e a 6 meses no RS, e 37\,\% e 44\,\% das células tiveram propagação de 7 meses ou mais. Esses tempos longos aparecem no norte do PR e no sudoeste do RS (Figura~\ref{fig:mosaico}), onde a rocha é mais profunda e a DEF é maior. Em SC, mesmo o C3 manteve a mediana de 1 mês, porque a precipitação repõe o armazenamento em quase todos os meses. A correlação média nessa escala ficou entre 0,64 e 0,70 nos três estados e cenários (Figura~\ref{fig:propagacao}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{pr_propagacao.png}
+\caption{Propagação da seca meteorológica (SPEI) para o solo (SSMI) de 1961 a 2025 no Paraná: escala $k$ do SPEI-$k$ mais correlacionada com o SSMI (linha de cima) e a correlação nessa escala (linha de baixo), para C1, C2 e C3.}
+\label{fig:propagacao}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{sul_mosaico.png}
+\caption{Região Sul em grade de 0,01°: CAD do C2, DEF anual do C2 de 1991 a 2020, eventos de SSMI $< -1$ por ano no C2 e escala de propagação SPEI para SSMI no C3.}
+\label{fig:mosaico}
+\end{figure}
+
+A série da área com seca no solo (Figura~\ref{fig:areaseca}) mostra os episódios que atingiram mais de 80\,\% de um estado, como 1985/86 e 2020 a 2022 no PR e 2011/12 e 2022/23 no RS. Nesses episódios longos, a curva do C3 permanece alta por mais meses que a do C2. Em episódios curtos, a área com seca no C3 tende a ser menor que no C2.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{sul_area_seca.png}
+\caption{Fração da área de cada estado com SSMI $< -1$ de 1961 a 2025 (média móvel de 3 meses) nos cenários C2 (área) e C3 (linha).}
+\label{fig:areaseca}
+\end{figure}
+
+\subsection{Sensibilidade à profundidade de raízes e ao calendário da soja}
+
+No PR, a profundidade de raízes mínima reduziu a mediana da CAD do C2 de 116,2 para 82,3\mm e aumentou a DEF média de 89,8 para 105,0\mm/ano (Figura~\ref{fig:p08}). A DEF mudou mais de 10\mm/ano em 58,8\,\% das células, com aumento de até 40,6\mm/ano no percentil 95. A profundidade máxima quase não mudou o resultado (DEF de 89,1\mm/ano), porque o solo termina em 100\,cm e a profundidade típica já alcança esse limite na maior parte das classes.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{pr_p08_zraiz.png}
+\caption{Diferença de DEF anual de 1991 a 2020 no Paraná entre o C2 com profundidade de raízes mínima e típica (esquerda) e máxima e típica (direita).}
+\label{fig:p08}
+\end{figure}
+
+O calendário de raízes da soja aumentou a DEF média do PR de 89,9 para 101,8\mm/ano e, nas células com soja, de 90,5 para 107,3\mm/ano (Figura~\ref{fig:t2b}). Os maiores aumentos ocorreram em agosto (3,4\mm), novembro (2,8\mm), dezembro (2,4\mm) e setembro (2,2\mm), meses de pousio ou de soja jovem, com raízes de 0,3 a 0,6\,m, que coincidem com a deficiência de inverno e primavera do PR. Os aumentos se concentraram no oeste e no norte do estado, onde a soja ocupa a maior parte da área.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{pr_t2b_calendario.png}
+\caption{Efeito do calendário de raízes da soja no Paraná: diferença de DEF anual de 1991 a 2020 entre C2cal e C2fixo (esquerda) e diferença mensal média nas células com soja (direita).}
+\label{fig:t2b}
+\end{figure}
+
+A Figura~\ref{fig:sensibilidade} coloca as decisões de modelagem na mesma escala. Fora o C3, que é um controle, as decisões sobre as raízes pesaram mais que a troca da CAD fixa pela CAD do solo: a profundidade de raízes mínima ($+15$\mm/ano) e o calendário da soja ($+12$\mm/ano) contra $-5$\mm/ano de C1 para C2. Com o solo limitado a 100\,cm, a profundidade explorada pelas raízes ao longo do ano controla mais a CAD efetiva que a textura do solo.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{pr_sensibilidade.png}
+\caption{Variação da DEF anual média de 1991 a 2020 no Paraná para cada decisão de modelagem. Ponto: média estadual. Barra: percentis 5 a 95 das células.}
+\label{fig:sensibilidade}
+\end{figure}
+
+\subsection{Comparação com o TerraClimate}
+
+Nos oito pontos do PR (Tabela~\ref{tab:a02} e Figura~\ref{fig:validacao}), a precipitação do BR-DWGD foi de 0,8 a 11,7\,\% maior que a do TerraClimate, e a ETo, de 1,6 a 8,8\,\% maior que a evapotranspiração potencial. A ETR do C2 foi de 2,9 a 11,7\,\% maior, coerente com a maior oferta de água e de demanda atmosférica. A correlação mensal da ETR ficou entre 0,89 e 0,96 e a da DEF, entre 0,54 e 0,84. A DEF média ficou próxima nos pontos mais secos (Umuarama, 178 contra 167\mm/ano, e Londrina, 153 contra 171\mm/ano) e foi menor que a do TerraClimate em Cascavel (92 contra 116\mm/ano). Como as duas bases usam forçantes e CAD diferentes, a comparação confere a ordem de grandeza e a sazonalidade, e não a exatidão.
+
+\begin{table}[H]
+\centering
+\caption{Médias de 1991 a 2020 (mm/ano) do BR-DWGD com o C2 e do TerraClimate (TC) em oito pontos do Paraná, e correlação mensal ($r$).}
+\label{tab:a02}
+\small
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Ponto & P & P TC & ETR & ETR TC & DEF & DEF TC & $r$ ETR & $r$ DEF \\
+\midrule
+Cascavel & 1\,862 & 1\,668 & 1\,179 & 1\,088 & 92 & 116 & 0,90 & 0,76 \\
+Umuarama & 1\,547 & 1\,503 & 1\,196 & 1\,096 & 178 & 167 & 0,89 & 0,82 \\
+Londrina & 1\,576 & 1\,549 & 1\,162 & 1\,040 & 153 & 171 & 0,90 & 0,84 \\
+Guarapuava & 1\,887 & 1\,733 & 1\,063 & 1\,008 & 31 & 39 & 0,96 & 0,61 \\
+Ponta Grossa & 1\,602 & 1\,522 & 993 & 960 & 41 & 57 & 0,95 & 0,65 \\
+União da Vitória & 1\,753 & 1\,687 & 1\,008 & 964 & 39 & 31 & 0,95 & 0,54 \\
+Curitiba (RM) & 1\,466 & 1\,454 & 949 & 923 & 42 & 51 & 0,96 & 0,73 \\
+Paranaguá (interior) & 2\,073 & 1\,993 & 1\,025 & 983 & 15 & 27 & 0,96 & 0,59 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{pr_validacao.png}
+\caption{Conferências externas no Paraná: CAD calculada contra a CAD da ANA/UFPR por polígono (esquerda), e ETR e DEF do C2 contra o TerraClimate em oito pontos (centro e direita). Linha tracejada: relação 1:1.}
+\label{fig:validacao}
+\end{figure}
+
+% =====================================================================
+\section{Limitações}
+
+\begin{itemize}
+\item A granulometria do MapBiomas Solo termina em 100\,cm. A CAD do C2 tem esse teto e o C3 depende da extrapolação da última camada até a rocha.
+\item As PTFs usam apenas textura. A CAD calculada varia menos que a da ANA/UFPR (desvio padrão de 11 contra 27\,mm\,m$^{-1}$) e não diferencia solos arenosos como os do arenito Caiuá.
+\item O clima tem resolução de 0,1°. A interpolação bilinear suaviza os campos, mas não acrescenta informação abaixo dessa escala.
+\item O cálculo usou a cobertura de 2025 para toda a série de 1961 a 2025. A mudança de uso ao longo do tempo será tratada na tarefa P-07.
+\item O calendário de raízes foi aplicado só à soja do PR, com uma única sucessão por pixel e sem variação entre anos.
+\item A incerteza das PTFs ainda não foi propagada para a DEF e os eventos.
+\end{itemize}
+
+% =====================================================================
+\section{Conclusões}
+
+\begin{itemize}
+\item A CAD do solo de 0 a 100\,cm calculada com o MapBiomas Solo e as PTFs de Huf dos Reis et al. (2024) teve mediana de 116\mm no PR, 127\mm em SC e 135\mm no RS, acima do valor fixo de 100\mm.
+\item A troca da CAD fixa de 100\mm pela CAD do solo reduziu a DEF média em 4,7\mm/ano no PR e em SC e em 14,0\mm/ano no RS, com aumentos locais de até 8\mm/ano no oeste do PR.
+\item No PR, a profundidade de raízes mínima e o calendário de raízes da soja mudaram a DEF em 15 e 12\mm/ano, mais que a troca de C1 por C2.
+\item A seca no solo foi menos frequente que a seca meteorológica (0,99 contra 1,46 evento por ano no PR, no C2). Com a CAD até a rocha, o tempo de propagação passou de 1 para 3 meses no PR e de 2 para 6 meses no RS (medianas), com eventos mais longos e menos frequentes.
+\item O balanço fechou a massa em todas as células com erro menor que $2\times10^{-10}$\mm, e a ETR do C2 teve correlação mensal de 0,89 a 0,96 com o TerraClimate em oito pontos do PR.
+\end{itemize}
+
+% =====================================================================
+\section{Próximas etapas}
+
+\begin{enumerate}
+\item Propagar a incerteza da PTF, com a densidade de Benites et al. (2006), para a CAD, a DEF e os eventos no Sul (T12).
+\item Aplicar o calendário de raízes da soja em SC e no RS (T13).
+\item Comparar a CAD do C2 com os mapas de Vogel (2025) e de Rico Gómez et al. (2023) (T14).
+\item Usar a cobertura anual de 1985 a 2025 para obter a CAD variável entre anos e avaliar o efeito das conversões de uso (T15).
+\item Iniciar a aplicação em recarga de aquíferos, com o EXC e o armazenamento do regolito, validada com os poços da RIMAS (T16).
+\end{enumerate}
+
+\section*{Disponibilidade de dados e código}
+\addcontentsline{toc}{section}{Disponibilidade de dados e código}
+
+O código está no repositório \texttt{fcoliveira-utfpr/uses\_bhc\_br} no GitHub (ramo \texttt{main}, \textit{commit} \texttt{fcd2e0f}). Os dados de entrada e os resultados estão na \textit{release} \texttt{dados-sul-v0.2} do mesmo repositório.
+
+\section*{Agradecimentos}
+\addcontentsline{toc}{section}{Agradecimentos}
+
+\pendente{CONFIRMAR FINANCIAMENTO: UTFPR, Fundação Araucária e/ou CAPES}. Ao projeto MapBiomas, pelos dados de solo e de cobertura da terra, e a A. C. Xavier e colaboradores, pelo BR-DWGD.
+
+\bibliography{referencias}
+
+% =====================================================================
+\clearpage
+\appendix
+\section{Figuras de Santa Catarina e do Rio Grande do Sul}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{sc_entradas.png}
+\caption{Entradas do balanço hídrico em Santa Catarina.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{sc_climatologia.png}
+\caption{Balanço hídrico climatológico de 1991 a 2020 em Santa Catarina, cenário C2.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{sc_dif_C2_C1.png}
+\caption{Diferenças entre C2 e C1 em Santa Catarina.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{sc_dif_C3_C2.png}
+\caption{Diferenças entre C3 e C2 em Santa Catarina.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{sc_seca.png}
+\caption{Eventos de seca de 1961 a 2025 em Santa Catarina.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{sc_propagacao.png}
+\caption{Propagação da seca meteorológica para o solo em Santa Catarina.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{rs_entradas.png}
+\caption{Entradas do balanço hídrico no Rio Grande do Sul.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{rs_climatologia.png}
+\caption{Balanço hídrico climatológico de 1991 a 2020 no Rio Grande do Sul, cenário C2.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{rs_dif_C2_C1.png}
+\caption{Diferenças entre C2 e C1 no Rio Grande do Sul.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{rs_dif_C3_C2.png}
+\caption{Diferenças entre C3 e C2 no Rio Grande do Sul.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{rs_seca.png}
+\caption{Eventos de seca de 1961 a 2025 no Rio Grande do Sul.}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{rs_propagacao.png}
+\caption{Propagação da seca meteorológica para o solo no Rio Grande do Sul.}
+\end{figure}
+
+\end{document}

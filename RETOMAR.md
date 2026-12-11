@@ -53,8 +53,8 @@ T5 Clima mensal PR (D-04) ──────────────────
 |---|---|---|---|---|
 | T1 | CC decidida pelo usuário: **−10 kPa** (padrão no código). Validação amostra a amostra no HYBRAS fica opcional (conferência) | ✅ decidido | — | `ptf.py`, `cad_gee.py` |
 | T2a | z_raiz: FAO-56 nas lavouras; Canadell 1996 nas formações (campestre 15 m, decisão do usuário); proxies marcados no CSV: silvicultura 7 m, mosaico = pastagem, outras temporárias = milho, restinga arbórea = floresta, afloramento 0. Faltam 11 campo alagado (1 % do PR) e 48 (0,01 %) | ✅ (proxies a refinar) | — | `data/zraiz_mapbiomas_col11.csv` |
-| T2b | Calendário mensal de z_raiz com 2ª safra (Col. 11 `second_crop`) e Conab/ZARC | ▶️ | T2a | `src/bhc_solo/zraiz.py` |
-| T2c | Máscara de irrigação (Col. 11 `irrigation_systems`) | ▶️ | — | `cad_gee.py` / `io_gee.py` |
+| T2b | Calendário mensal de z_raiz com 2ª safra (Col. 11 `second_crop`) e Conab/ZARC. PR feito (C2cal; DEF +12 mm/ano); SC/RS em T13 | ✅ PR | T2a | `src/bhc_solo/zraiz.py` |
+| T2c | Máscara de irrigação (Col. 11 `irrigation_systems`): irrigados fora do C2cal/C2fixo (`frac_irrigada`) no PR | ✅ PR | — | `cad_gee.py` / `io_gee.py` |
 | T3 | Profundidade até a rocha: SoilGrids 2017 BDTICM recortado no PR (`data/raw/soilgrids2017_BDTICM_pr.tif`, 250 m). Mediana 10 m, p5 5,4 m, p95 21 m; quase nunca < 2 m. C3 = 0-100 cm + camada 90-100 extrapolada até a rocha (CAD ~10³ mm, controle como no plano). Brasil: ~2,4 GB de leitura ou asset GEE (perguntar) | ✅ PR | — | `catalog.yaml` |
 | T4 | CAD C1/C2/C3 do PR em 0,01° (cobertura 2025, C2 a 30 m agregada; C3 com BDTICM). C2 p5/p50/p95 87/116/135 mm; C3 614/1114/2023 mm (máx 5955) | ✅ | — | `scripts/t4_cad_pr_1km.py`, `data/processed/cad_pr_1km.nc` |
 | T5 | P e ETo mensais do PR 1961-01 a 2025-12, fonte do autor (`io_gee.clima_mensal(fonte="autor")`); `scripts/t5_clima_pr.py`. Autor × sat-io: mesmo total, P diária r = 0,98 (diferença de versão) | ✅ (780 meses, 1849 px, sem falhas) | — | `data/raw/clima_pr_mensal_brdwgd.nc` |
@@ -64,6 +64,11 @@ T5 Clima mensal PR (D-04) ──────────────────
 | T9 | Mapa CAD nossa (−10 kPa) − ANA no PR: média −7, p5/p95 −41/+60 mm/m. Arenito Caiuá (NO) +60: com −10 kPa a PTF dá a areia 73 % (119 mm/m) quase a mesma CAD do Latossolo argiloso (123); ANA ~55 no Caiuá. Levar ao usuário | ✅ | — | `scripts/t9_mapa_cad_ana_pr.py`, `outputs/figuras/t9_dif_cad_ana_pr.png` |
 | T10 | A-02 TerraClimate (8 pontos, 1991-2020): P BR-DWGD 0-11 % maior, ETo 2-9 %, ETR 3-12 %; r mensal ETR 0,9-1,0, DEF 0,5-0,8, ARM×soil 0,6-0,8 | ✅ | — | `scripts/a02_terraclimate.py` |
 | T11 | P-08 sensibilidade a z_raiz (C2): CAD mediana 82/116/118 mm (mín/típ/máx); DEF 106/91/90 mm/ano; mín muda DEF > 10 mm em 59 % dos pixels (até +41); máx ≈ típico (teto de 1 m do solo). z_raiz pesa mais que C1×C2 | ✅ | — | `scripts/p08_sensibilidade_zraiz.py` |
+| T12 | **Artigo 1 — incerteza da PTF:** CAD C2 do Sul com a PTF alternativa (Benites 2006 m7) e propagação para DEF, eventos SSMI e propagação (plan.md §12, risco "incerteza das PTFs") | ▶️ | — | `cad_gee.py` (PTF como parâmetro), `t4`/`t6`/`t7` com sufixo `_benites` |
+| T13 | **Artigo 1 — calendário de soja no Sul:** T2b (C2cal × C2fixo) em SC e RS; PR deu +12 mm/ano de DEF, mais que C2−C1 | ▶️ | — | `t2b_cad_calendario_pr.py` e `t2b_comparacao.py` com `UF` |
+| T14 | **Artigo 1 — P-05b:** comparar a CAD C2 com Vogel (2025, TAW) e Rico Gómez et al. (2023) onde houver sobreposição; primeiro localizar os dados | ▶️ | — | `scripts/p05b_cad_literatura.py` |
+| T15 | **P-07:** z_raiz anual 1985-2025 (uso MapBiomas Col. 11 ano a ano) → CAD variável entre anos; efeito das conversões de uso no BHC | ⏳ | T12-T14 (prioridade) | `cad_gee.py`, `t6` com CAD (ano) |
+| T16 | **Aplicação 1 — Recarga** (plan.md §5): recarga potencial com EXC e regolito (C3), validação com poços RIMAS/SGB (WTF) e recargas SGB 2025 | ⏳ | T12-T14 | `src/bhc_solo/recarga.py` |
 
 **Fila (2026-12-10/11):** `./fila.sh` (retomável; log em `logs/fila/fila.log`). Resultados:
 - T2b PR (A-05, `data/processed/t2b_comparacao_pr.csv`): calendário de soja eleva DEF de 91 para 103 mm/ano no PR e de 92 para 108 nas células com soja (ago, set, nov, dez +2 a +3 mm/mês). Pesa mais que C1×C2.
@@ -77,7 +82,9 @@ T5 Clima mensal PR (D-04) ──────────────────
 
 **Release:** `dados-sul-v0.2` (2026-12-11, pré-release, 44 arquivos, 4,0 GB: PR, SC, RS com clima interpolado); `bhc_solo.dados.RELEASE` aponta para ela. `dados-pr-v0.1` mantida (vizinho mais próximo).
 
-**Próxima tarefa sugerida:** commit no branch `calendario-zraiz` (pedir ao usuário); P-07 (z_raiz anual 1985-2025); T2c no Sul.
+**Próxima tarefa sugerida:** T12 (incerteza da PTF no Sul), depois T13 e T14 — fecham o Artigo 1. Depois T15 (P-07) e T16 (recarga).
+
+**Git:** branch `calendario-zraiz` mergeado em `main` em 2026-12-11 (`fcd2e0f`).
 
 ---
 
