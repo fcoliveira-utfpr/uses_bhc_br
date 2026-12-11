@@ -1,0 +1,98 @@
+# Catálogo de dados do bhc-solo (plan.md §3, tarefa D-T2)
+# "verificado": asset listado e inspecionado no GEE (projeto mapbiomas-brazil) na data indicada.
+
+gee_projeto: mapbiomas-brazil
+raiz_mapbiomas: projects/mapbiomas-public/assets/brazil
+
+solo_col4:   # D-01, D-02 — MapBiomas Solo Coleção 4 (beta), source_version final_2026_12_03
+  verificado: 2026-12-10
+  resolucao_m: 30
+  granulometria:
+    tipo: ImageCollection, 10 imagens (camadas 000_010 ... 090_100 cm), 1 banda cada
+    unidade: "% (inteiro); 0 = sem dado; soma areia+silte+argila 96-104 por arredondamento"
+    argila: soil/collection4/mapbiomas_brazil_collection4_soil_psd_clay_fraction_v1   # banda clay_fraction
+    areia:  soil/collection4/mapbiomas_brazil_collection4_soil_psd_sand_fraction_v1   # banda sand_fraction
+    silte:  soil/collection4/mapbiomas_brazil_collection4_soil_psd_silt_fraction_v1   # banda silt_fraction
+  profundidade_pedregosidade:
+    asset: soil/collection4/mapbiomas_brazil_collection4_soil_psd_stoniness_v1
+    tipo: ImageCollection, 2 imagens (soil_depth_stoniness_50_v1, soil_depth_stoniness_90_v1), banda soil_depth_stoniness
+    significado: profundidade (cm) em que a pedregosidade atinge 50% / 90% do volume
+    unidade: cm, TETO 100 (no PR ~98% dos pixels = 100; mín. 36-44)
+    atencao: NÃO é profundidade até a rocha; não serve para C3 nem para o reservatório do regolito
+  # ATENÇÃO: os IDs publicados na página do MapBiomas (sem "psd_", stoniness ..._v2)
+  # NÃO existem no GEE em 2026-12-10; os IDs deste catálogo foram listados no GEE.
+  # ATBD Col. 4 (05/12/2026): o sumário lista "Depth to Bedrock" (2.2.5 e 5.3),
+  # mas o texto não tem essas seções e não há asset: produto ainda não publicado.
+  classe_textural:   soil/collection4/mapbiomas_brazil_collection4_soil_psd_textural_class_v1
+  # classes (SiBCS/SBCS, 13 + rocha=1) em 0-10, 0-20, 0-30, 20-40, 30-60, 60-100 cm
+  grupo_textural:    soil/collection4/mapbiomas_brazil_collection4_soil_psd_textural_group_v1
+  subgrupo_textural: soil/collection4/mapbiomas_brazil_collection4_soil_psd_textural_subgroup_v1
+  distancia_amostra_psd: soil/collection4/mapbiomas_brazil_collection4_soil_psd_distance_to_nearest_sample_v1
+  cos:
+    asset: soil/collection4/mapbiomas_brazil_collection4_soil_carbon_v1
+    tipo: Image, bandas carbon_1985..., 0-30 cm, t/ha
+
+uso_col11:   # D-03, D-19, D-21 — MapBiomas Brasil Coleção 11 (legenda publicada 13/08/2026)
+  verificado: 2026-12-10
+  resolucao_m: 30
+  cobertura: lulc/collection11/mapbiomas_brazil_collection11_coverage_v3        # classification_1985..2025
+  segunda_safra: lulc/collection11/mapbiomas_brazil_collection11_agriculture_second_crop_v1  # 2000..2025
+  irrigacao: lulc/collection11/mapbiomas_brazil_collection11_agriculture_irrigation_systems_v1  # 1985..2025
+  ciclos: lulc/collection11/mapbiomas_brazil_collection11_agriculture_number_cycles_v1
+  ciclos_media: lulc/collection11/mapbiomas_brazil_collection11_agriculture_number_cycles_mean_v1
+  pastagem_vigor: lulc/collection11/mapbiomas_brazil_collection11_pasture_vigor_v1
+  pastagem_idade: lulc/collection11/mapbiomas_brazil_collection11_pasture_age_v1
+
+clima_br_dwgd:   # D-04 — Xavier et al. (2022); src/bhc_solo/io_gee.py
+  verificado: 2026-12-10
+  resolucao: "0,1° (escala nominal 11132 m)"
+  autor:   # fonte padrão (fonte="autor")
+    asset: projects/ee-alexandrexavier/assets/BR-DWGD/BRDWGDaaaammdd   # uma imagem por dia
+    bandas: [pr, ET, Tmax, Tmin, RH, Rs, u2]
+    periodo: 1961-01-01 a 2025-12-31
+    escala: "propriedades BAND_<b>_MULT e BAND_<b>_ADD de cada imagem (ex. ET: MULT 0,0511811, ADD -0,0511811)"
+  satio:   # cópia antiga no catálogo comunitário (fonte="satio")
+    versao: "3.2.2"
+    banda: b1
+    precipitacao: projects/sat-io/open-datasets/BR-DWGD/PR   # 1961-01-01 a 2022-12-31
+    eto: projects/sat-io/open-datasets/BR-DWGD/ET            # 1961-01-01 a 2020-07-31
+    outras: [TMAX, TMIN, RH, RS, U2, RAIN_GAUGES, WEATHER_STATIONS]
+    atencao: "a tabela do sat-io dá offset 0 para ET, RH, Rs e u2; as imagens do autor declaram -1 passo"
+  comparacao_2019_pr: >-
+    Ponto (-51,55; -25,05): P anual 1545 x 1543 mm, P diária r = 0,98 no mesmo dia (sem defasagem),
+    |dif| diária até 13 mm; ETo anual 1152 x 1152 mm. Por pixel (n = 1849), P anual com dif. média -0,6 mm
+    e p5/p95 -133/+160 mm; ETo +16,7 mm. Diferença de versão da interpolação, não de leitura.
+  extraido: data/raw/clima_pr_mensal_brdwgd.nc   # P e ETo mensais, PR, 1961-01 a 2025-12 (scripts/t5_clima_pr.py)
+
+densidade_conferencia:   # ρb vem da PTF (src/bhc_solo/ptf.py); mapas só para conferência
+  verificado: 2026-12-10
+  soilgrids: projects/soilgrids-isric/bdod_mean   # cg/cm³ (÷100), 250 m, 0-5 ... 100-200 cm; PR 30-60 cm: p50 1,17
+  openlandmap: OpenLandMap/SOL/SOL_BULKDENS-FINEEARTH_USDA-4A1H_M/v02   # 10 kg/m³ (÷100), b0..b200
+  pontos: SoilData (repositorio.soildata.mapbiomas.org) — densidade medida
+
+cad_ana_ufpr:   # ANA/UFPR (2021), Atlas Irrigação — validação externa (P-05) e cenário alternativo "C2-ANA"
+  verificado: 2026-12-10
+  asset: projects/fcoliveira/assets/AWC_br   # FeatureCollection, 95.235 polígonos (2.150 no PR)
+  metadado: https://metadados.snirh.gov.br/geonetwork/srv/api/records/28fe4baa-66f3-4f6b-b0d2-890abf5910c4
+  campos: [AWC, ordem, subordem, grande_gru, subgrupos, textura]   # texto em latin1 ("CORPO D'�GUA")
+  unidade: "m³/m³ (× 1000 = mm/m); representa 0-120 cm, valor único por polígono"
+  faixa: "0,025-0,209; média Brasil 0,114, PR 0,119"
+  sem_valor: corpos d'água (39.742) e afloramentos de rocha (589) — ~2% da área
+  metodo: >-
+    Mapa de solos IBGE 1:250.000 (RADAM) + 3.777 perfis (HYBRAS + IBGE);
+    PTF Saxton & Rawls (2006) / Saxton et al. (1986); polígonos sem perfil
+    preenchidos pelo vizinho de mesma ordem/subordem.
+  perfis: AWC_perfis.shp no AWC.zip do SNIRH (não subido)
+
+profundidade_rocha:   # D-05 — cenário C3; aprovado pelo usuário em 2026-12-10
+  verificado: 2026-12-10
+  fonte: "SoilGrids 2017, BDTICM (Shangguan et al., 2017, JAMES 9:65), cm, 250 m"
+  url: https://files.isric.org/soilgrids/former/2017-03-10/data/BDTICM_M_250m_ll.tif   # 8,5 GB, faixas de 1 linha; não está no GEE
+  recorte_pr: data/raw/soilgrids2017_BDTICM_pr.tif   # gdal_translate -projwin direto do /vsicurl/
+  formato: "Int32, cm, contínuo, sem teto; nodata -32768; 0,0020833° (250 m)"
+  pr_percentis_cm: "p1 362, p5 540, p25 807, p50 1008, p75 1284, p95 2081, p99 2886; < 200 cm em 0,1 % dos pixels"
+  alternativa: "Pelletier et al. (2016), ORNL DAAC 1304, 1 km"
+
+a_verificar:
+  fogo: "D-11 — projects/mapbiomas-public/assets/brazil/fire/..."
+  limite_pr: "usar limite do IBGE; FAO/GAUL/2015 está obsoleto no GEE"

@@ -152,7 +152,7 @@ O BHC de produção roda com a função de Thornthwaite-Mather da **`agrometeoro
 
 Auditoria da biblioteca (tarefas):
 - [ ] A-00a Ler o módulo de BH da `agrometeorologiapy` e documentar: é **normal** (climatológico, 12 meses) ou **sequencial** (série)? Qual equação usa no mês seco (exponencial de T&M, negativo acumulado tabelado, cossenoidal)? Como inicializa o ARM?
-- [ ] A-00b Casos-teste comparando biblioteca × oráculo × planilha de Rolim & Sentelhas: (i) série úmida, (ii) série seca, (iii) CAD = 0, (iv) CAD muito alta (C3, ~10³ mm), (v) P = 0 por vários meses, (vi) NaN no meio da série.
+- [ ] A-00b Casos-teste comparando biblioteca × oráculo: (i) série úmida, (ii) série seca, (iii) CAD = 0, (iv) CAD muito alta (C3, ~10³ mm), (v) P = 0 por vários meses, (vi) NaN no meio da série.
 - [ ] A-00c Testar fechamento de massa e invariância ao spin-up.
 - [ ] A-00d Testar desempenho em grade (N ~ 10⁵–10⁶ pixels × 760 meses). Se a biblioteca for escalar (laço por ponto), adicionar uma API vetorizada (`numpy`/`numba`) mantendo a interface atual.
 - [ ] A-00e Adicionar suporte a **CAD variável no tempo** (necessário para o calendário de z_raiz por cultura, §2.2).
@@ -272,7 +272,7 @@ def bh_thornthwaite_mather_mensal(P, ETP, CAD, spinup_anos=3, tol=0.1, max_iter=
 
 Verificações obrigatórias:
 - [ ] A-01 Fechamento do balanço: Σ(P) = Σ(ETR) + Σ(EXC) + ΔARM (erro < 0,01 mm por pixel).
-- [ ] A-02 Comparar C1 em pontos-teste com a planilha de Rolim & Sentelhas e com o TerraClimate (que usa a CAD de Wang-Erlandsson a 0,5°).
+- [ ] A-02 Comparar C1 em pontos-teste com o TerraClimate (que usa a CAD de Wang-Erlandsson a 0,5°).
 - [ ] A-03 Rodar a `agrometeorologiapy` e o oráculo nos mesmos dados (pontos do oeste do PR) e exigir diferença < 0,1 mm em ARM, ETR, DEF e EXC; se falhar, abrir issue e corrigir a biblioteca (§4.0).
 - [ ] A-05 Testar o caso de CAD variável no tempo (calendário soja → milho 2ª safra → pousio) e conferir o fechamento de massa com o termo de transferência.
 - [ ] A-04 Performance: com 1 km no Sul (~5,8×10⁵ km²) e 1961–2024 (~760 meses), processar em blocos (`xarray` + `dask` ou `numba`).
@@ -676,7 +676,6 @@ bhc-solo/
 - MapBiomas. Agricultura: uso agrícola, 2ª safra, sistemas de irrigação, frequência de cultivos. https://brasil.mapbiomas.org/iniciativas-e-produtos/cobertura-e-uso-da-terra/agricultura/
 - MapBiomas. Água: superfície de água anual e mensal, tendência, módulo de bacias. https://brasil.mapbiomas.org/iniciativas-e-produtos/agua/
 - Embrapa. BDSolos — Sistema de Informação de Solos Brasileiros. https://www.bdsolos.cnptia.embrapa.br/
-- Rolim, G. S.; Sentelhas, P. C.; Barbieri, V. (1998). Planilhas no ambiente Excel™ para os cálculos de balanços hídricos: normal, sequencial, de cultura e de produtividade real e potencial. *Revista Brasileira de Agrometeorologia*, 6(1), 133–137.
 - Oliveira, F. C. `agrometeorologiapy` — biblioteca Python de agrometeorologia (PyPI). https://github.com/fcoliveira-utfpr/agrometeorologiapy
 
 ### 14.10 Escoamento, erosão e deslizamentos
