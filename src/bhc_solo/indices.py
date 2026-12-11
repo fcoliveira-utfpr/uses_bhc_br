@@ -122,11 +122,11 @@ def spei(P, ETP, k=3, mes_inicial=1, calibracao=None):
     return out[:, 0] if um else out
 
 
-def ssmi(ARM, mes_inicial=1, calibracao=None):
+def ssmi(ARM, mes_inicial=1, calibracao=None, bloco=20000):
     """Índice padronizado de umidade do solo (não paramétrico, Gringorten).
 
     Aplicar ao ARM/CAD para comparar cenários de CAD. Empates (ex. solo cheio)
-    recebem a posição média.
+    recebem a posição média. Vetorizado nos pixels, em blocos de `bloco` colunas.
     """
     X, um = _2d(ARM)
     T, N = X.shape
@@ -134,19 +134,19 @@ def ssmi(ARM, mes_inicial=1, calibracao=None):
     cal = _mascara_calibracao(T, calibracao)
     out = np.full((T, N), np.nan)
     for m in range(12):
-        sel = np.where(mes == m)[0]
-        ref = X[(mes == m) & cal]
-        for j in range(N):
-            r = ref[:, j][np.isfinite(ref[:, j])]
-            if r.size < 10:
-                continue
-            r = np.sort(r)
-            x = X[sel, j]
-            menor = np.searchsorted(r, x, side="left")
-            menor_igual = np.searchsorted(r, x, side="right")
-            pos = (menor + menor_igual) / 2.0 + 0.5  # posição média entre empates
-            p = (pos - 0.44) / (r.size + 0.12)
-            out[sel, j] = np.where(np.isfinite(x), _norm_ppf(p), np.nan)
+        sel = mes == m
+        for c0 in range(0, N, bloco):
+            cs = slice(c0, c0 + bloco)
+            ref = X[sel & cal, cs]                      # (n_ref, n)
+            x = X[sel, cs]                              # (n_sel, n)
+            n = np.isfinite(ref).sum(0).astype(float)   # NaN nas comparações conta como falso
+            menor = (ref[:, None, :] < x[None, :, :]).sum(0)
+            menor_igual = (ref[:, None, :] <= x[None, :, :]).sum(0)
+            pos = (menor + menor_igual) / 2.0 + 0.5
+            with np.errstate(invalid="ignore", divide="ignore"):
+                p = (pos - 0.44) / (n + 0.12)
+            z = _norm_ppf(p)
+            out[sel, cs] = np.where(np.isfinite(x) & (n >= 10), z, np.nan)
     return out[:, 0] if um else out
 
 
@@ -182,23 +182,49 @@ def eventos(serie, limiar=-1.0, min_duracao=1, datas=None):
 
 def resumo_eventos(X, limiar=-1.0, min_duracao=1):
     """Resumo por pixel de X (T, N): n de eventos por ano, duração, severidade e
-    intensidade médias, e duração máxima."""
+    intensidade médias, e duração máxima.
+
+    Mesmas regras de `eventos` (NaN interrompe a corrida), vetorizado nos pixels
+    (laço só no tempo). Pixel sem evento: 0 nas médias; pixel sem dado: NaN.
+    """
     X, um = _2d(X)
     T, N = X.shape
     anos = np.sum(np.isfinite(X), axis=0) / 12.0
-    chaves = ("frequencia_ano", "duracao_media", "severidade_media", "intensidade_media", "duracao_max")
-    out = {c: np.full(N, np.nan) for c in chaves}
-    for j in range(N):
-        ev = eventos(X[:, j], limiar, min_duracao)
-        if anos[j] == 0:
-            continue
-        out["frequencia_ano"][j] = len(ev) / anos[j]
-        if len(ev):
-            out["duracao_media"][j] = ev["duracao"].mean()
-            out["severidade_media"][j] = ev["severidade"].mean()
-            out["intensidade_media"][j] = ev["intensidade"].mean()
-            out["duracao_max"][j] = ev["duracao"].max()
-        else:
-            for c in chaves[1:]:
-                out[c][j] = 0.0
+    dur = np.zeros(N)
+    sev = np.zeros(N)
+    n_ev = np.zeros(N)
+    soma_dur = np.zeros(N)
+    soma_sev = np.zeros(N)
+    soma_int = np.zeros(N)
+    dur_max = np.zeros(N)
+
+    def fechar(m):
+        m = m & (dur >= max(min_duracao, 1))
+        n_ev[m] += 1
+        soma_dur[m] += dur[m]
+        soma_sev[m] += sev[m]
+        soma_int[m] += sev[m] / np.where(m, dur, 1)[m]
+        np.maximum(dur_max, np.where(m, dur, 0), out=dur_max)
+
+    for t in range(T):
+        x = X[t]
+        abaixo = np.isfinite(x) & (x < limiar)
+        fechar(~abaixo & (dur > 0))
+        dur[~abaixo] = 0.0
+        sev[~abaixo] = 0.0
+        dur[abaixo] += 1.0
+        sev[abaixo] += limiar - x[abaixo]
+    fechar(dur > 0)
+
+    com = n_ev > 0
+    div = np.where(com, n_ev, 1)
+    out = {
+        "frequencia_ano": np.where(anos > 0, n_ev / np.where(anos > 0, anos, 1), np.nan),
+        "duracao_media": np.where(com, soma_dur / div, 0.0),
+        "severidade_media": np.where(com, soma_sev / div, 0.0),
+        "intensidade_media": np.where(com, soma_int / div, 0.0),
+        "duracao_max": dur_max.copy(),
+    }
+    for c in ("duracao_media", "severidade_media", "intensidade_media", "duracao_max"):
+        out[c][anos == 0] = np.nan
     return {c: v[0] for c, v in out.items()} if um else out

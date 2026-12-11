@@ -5,7 +5,8 @@ média (plan.md §1: agregar a CAD, nunca a textura). C3 = CAD 0-100 cm + camada
 90-100 cm estendida até a rocha (SoilGrids 2017 BDTICM, média na célula); é
 cenário de controle. C1 = 100 mm onde C2 existe.
 
-Saída: data/processed/cad_pr_1km.nc
+Uso: python t4_cad_pr_1km.py [ano] [min|tipico|max]  (z_raiz; P-08)
+Saída: data/processed/cad_pr_1km.nc (tipico) ou cad_pr_1km_zr<cenario>.nc
 """
 import sys
 import time
@@ -21,6 +22,7 @@ from rasterio.warp import Resampling, reproject
 from bhc_solo import cad_gee, io_gee
 
 ANO = int(sys.argv[1]) if len(sys.argv) > 1 else 2025
+ZR = sys.argv[2] if len(sys.argv) > 2 else "tipico"
 PASSO = 0.01
 X0, Y0, X1, Y1 = -54.70, -22.50, -48.00, -26.75
 TILE = 30  # células por lado em cada pedido (100 estoura a memória do GEE)
@@ -28,7 +30,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 
 io_gee.inicializar()
 pr = io_gee.limite("Parana")
-base = cad_gee.cad_c2(ANO)
+base = cad_gee.cad_c2(ANO, cenario=ZR)
 valido = base.select("C2").mask().gt(0).unmask(0).rename("frac")
 proj30 = cad_gee._fracao("sand", "000_010").projection()  # 30 m nativo; unmask() perde a projeção
 img = (ee.Image.cat([base.unmask(0).toFloat(), valido.toFloat()]).clip(pr)
@@ -98,12 +100,12 @@ ds = xr.Dataset(
      "prof_rocha": (("lat", "lon"), dtb.astype("float32")),
      "frac_valida": (("lat", "lon"), saida["frac"])},
     coords={"lat": lat, "lon": lon},
-    attrs={"descricao": "CAD (mm) C1/C2/C3, Paraná, grade 0,01°", "ano_cobertura": ANO,
+    attrs={"descricao": "CAD (mm) C1/C2/C3, Paraná, grade 0,01°", "ano_cobertura": ANO, "z_raiz": ZR,
            "ptf": "Huf dos Reis et al. (2024), CC -10 kPa", "solo": "MapBiomas Solo Col. 4",
            "cobertura": "MapBiomas Col. 11", "rocha": "SoilGrids 2017 BDTICM", "crs": "EPSG:4326"})
 for v in ("z_ef", "cad_0_100", "prof_rocha"):
     ds[v].attrs["unidade"] = "cm" if v != "cad_0_100" else "mm/m"
-arq = RAIZ / "data" / "processed" / "cad_pr_1km.nc"
+arq = RAIZ / "data" / "processed" / ("cad_pr_1km.nc" if ZR == "tipico" else f"cad_pr_1km_zr{ZR}.nc")
 ds.to_netcdf(arq, encoding={v: {"zlib": True, "complevel": 4} for v in ds.data_vars})
 print(arq, f"{time.time() - t:.0f} s")
 for v in ("C1", "C2", "C3", "z_ef"):

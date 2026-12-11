@@ -59,11 +59,13 @@ T5 Clima mensal PR (D-04) ──────────────────
 | T4 | CAD C1/C2/C3 do PR em 0,01° (cobertura 2025, C2 a 30 m agregada; C3 com BDTICM). C2 p5/p50/p95 87/116/135 mm; C3 614/1114/2023 mm (máx 5955) | ✅ | — | `scripts/t4_cad_pr_1km.py`, `data/processed/cad_pr_1km.nc` |
 | T5 | P e ETo mensais do PR 1961-01 a 2025-12, fonte do autor (`io_gee.clima_mensal(fonte="autor")`); `scripts/t5_clima_pr.py`. Autor × sat-io: mesmo total, P diária r = 0,98 (diferença de versão) | ✅ (780 meses, 1849 px, sem falhas) | — | `data/raw/clima_pr_mensal_brdwgd.nc` |
 | T6 | BHC sequencial C1-C3 no PR 1961-2025 (`scripts/t6_bhc_pr.py`): A-01 massa fecha (resíduo < 1e-9 mm). 1991-2020: P 1707, ETo 1206; ETR C1 1111 / C2 1116; EXC 596 / 591 mm/ano; C3: ETR 1186, EXC 526, ARM médio 1126 mm (artefato esperado: ETR alta, DEF suprimido). A-02 só com TerraClimate | ✅ | — | `data/processed/bhc_pr_C*.nc` |
-| T7 | SPI/SPEI/SSMI, eventos, Δ C2−C1, defasagem SPEI→SSMI (§4.3) | ▶️ | — | mapas e figuras, Artigo 1 |
+| T7 | SPI/SPEI (k 1-12, 0,1°) e SSMI (ARM/CAD, 0,01°), calibração 1991-2020; eventos SSMI < −1 1961-2025; propagação SPEI→SSMI (`scripts/t7_indices_pr.py`, `t7_figuras.py`). Média PR: DEF C1 96 / C2 91 / C3 20; eventos/ano 1,00 / 0,99 / 0,72, duração 2,0 / 2,0 / 3,6 meses; propagação k mediana 1 / 1 / 3 meses (r 0,71). C2−C1: ΔDEF −4,7 (p5/p95 −15/+8), oeste (soja) + e noroeste (Caiuá) − | ✅ | — | `outputs/figuras/t7_*.png`, `data/processed/t7_resumo_pr.nc` |
 | T8 | Escala Sul → Brasil; aplicações (recarga, seca hidrológica, fogo, lixiviação, encostas) e ISH | ⏳ | T7 | — |
 | T9 | Mapa CAD nossa (−10 kPa) − ANA no PR: média −7, p5/p95 −41/+60 mm/m. Arenito Caiuá (NO) +60: com −10 kPa a PTF dá a areia 73 % (119 mm/m) quase a mesma CAD do Latossolo argiloso (123); ANA ~55 no Caiuá. Levar ao usuário | ✅ | — | `scripts/t9_mapa_cad_ana_pr.py`, `outputs/figuras/t9_dif_cad_ana_pr.png` |
+| T10 | A-02 TerraClimate (8 pontos, 1991-2020): P BR-DWGD 0-11 % maior, ETo 2-9 %, ETR 3-12 %; r mensal ETR 0,9-1,0, DEF 0,5-0,8, ARM×soil 0,6-0,8 | ✅ | — | `scripts/a02_terraclimate.py` |
+| T11 | P-08 sensibilidade a z_raiz (C2): CAD mediana 82/116/118 mm (mín/típ/máx); DEF 106/91/90 mm/ano; mín muda DEF > 10 mm em 59 % dos pixels (até +41); máx ≈ típico (teto de 1 m do solo). z_raiz pesa mais que C1×C2 | ✅ | — | `scripts/p08_sensibilidade_zraiz.py` |
 
-**Próxima tarefa sugerida:** T7 (SPI/SPEI/SSMI, eventos, ΔC2−C1). Disco: ~5 GB livres.
+**Próxima tarefa sugerida:** T2b (calendário mensal de z_raiz com 2ª safra; A-05) e T2c (irrigação); depois escalar para o Sul (T8) — exige novo esquema de armazenamento (disco ~7 GB).
 
 ---
 
