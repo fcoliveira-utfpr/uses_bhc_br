@@ -9,8 +9,12 @@
   correlação de Pearson com o SSMI (1..12 meses), e essa correlação.
 
 Saídas: data/processed/indices_clima_pr.nc, ssmi_pr_C*.nc, t7_resumo_pr.nc
+
+Uso: python t7_indices_pr.py [cenário ...]   (padrão C1 C2 C3). "C2@ottoni" usa bhc_<uf>_C2_ottoni.nc e
+a CAD de cad_<uf>_1km_ottoni.nc; com variantes, o resumo vai para t7_resumo_<uf>_<variantes>.nc.
 """
 import os
+import sys
 import time
 from pathlib import Path
 
@@ -23,7 +27,14 @@ from bhc_solo.grade import Bilinear
 UF = os.environ.get("UF", "PR").lower()  # sigla da UF (io_gee.UFS)
 
 RAIZ = Path(__file__).resolve().parents[1]
-CENARIOS = ("C1", "C2", "C3")
+CENARIOS = tuple(sys.argv[1:]) or ("C1", "C2", "C3")
+NOME = {c: c.replace("@", "_") for c in CENARIOS}  # C2@ottoni -> C2_ottoni (arquivos e variáveis)
+
+
+def cad_de(c):
+    base, _, var = c.partition("@")
+    fonte = cad if not var else xr.open_dataset(dados.caminho(f"cad_{UF}_1km_{var}.nc"))
+    return fonte[base]
 ESCALAS = range(1, 13)
 t0 = time.time()
 
@@ -117,7 +128,8 @@ for nome, v in acum.items():
 
 i0, i1 = CAL
 for c in CENARIOS:
-    b = xr.open_dataset(dados.caminho(f"bhc_{UF}_{c}.nc"))
+    b = xr.open_dataset(dados.caminho(f"bhc_{UF}_{NOME[c]}.nc"))
+    capac_c = cad_de(c).values
     g = np.full((len(tempo),) + forma, -32768, "int16")
     acum = {}
     for r0, r1, p0, p1 in faixas:
@@ -133,7 +145,7 @@ for c in CENARIOS:
         acumula("ETR", sl, etr[i0:i1].sum(0, dtype=float) / 30.0)
         acumula("EXC", sl, ler("EXC")[i0:i1].sum(0, dtype=float) / 30.0)
         del eto, etr
-        capac = cad[c].values[jj[sl], ii[sl]].astype("float32")
+        capac = capac_c[jj[sl], ii[sl]].astype("float32")
         with np.errstate(invalid="ignore", divide="ignore"):
             rel = np.where(capac > 0, ler("ARM") / capac, np.float32(np.nan)).astype("float32")
         sm = indices.ssmi(rel, mes0, CAL)
@@ -154,31 +166,34 @@ for c in CENARIOS:
         del sm
     for nome, v in acum.items():
         base, _, chave = nome.partition("_")
-        alvo = {"DEF": f"DEF_{c}", "ETR": f"ETR_{c}", "EXC": f"EXC_{c}"}.get(nome) or \
-            (f"SSMI_{c}_{chave}" if base == "SSMI" else f"{nome}_{c}")
+        cn = NOME[c]
+        alvo = {"DEF": f"DEF_{cn}", "ETR": f"ETR_{cn}", "EXC": f"EXC_{cn}"}.get(nome) or \
+            (f"SSMI_{cn}_{chave}" if base == "SSMI" else f"{nome}_{cn}")
         res[alvo] = mapa(v)
     log(f"{c}: SSMI, eventos, DEF/EXC e propagação prontos")
 
     xs = xr.Dataset({"SSMI": (("tempo", "lat", "lon"), g)}, coords={"tempo": tempo, "lat": cad.lat, "lon": cad.lon},
                     attrs={"cenario": c, "variavel": "SSMI de ARM/CAD (Gringorten), calibração 1991-2020"})
     xs.SSMI.attrs["scale_factor"] = 0.001
-    xs.to_netcdf(RAIZ / "data" / "processed" / f"ssmi_{UF}_{c}.nc",
+    xs.to_netcdf(RAIZ / "data" / "processed" / f"ssmi_{UF}_{NOME[c]}.nc",
                  encoding={"SSMI": {"zlib": True, "complevel": 4, "chunksizes": (60, 100, 100), "_FillValue": -32768}})
     del g, xs
 
-for v in ("DEF", "EXC", "ETR"):
-    res[f"d{v}_C2_C1"] = res[f"{v}_C2"] - res[f"{v}_C1"]
-res["dfreq_C2_C1"] = res["SSMI_C2_frequencia_ano"] - res["SSMI_C1_frequencia_ano"]
-res["ddur_C2_C1"] = res["SSMI_C2_duracao_media"] - res["SSMI_C1_duracao_media"]
-arq = RAIZ / "data" / "processed" / f"t7_resumo_{UF}.nc"
+if {"C1", "C2"} <= set(CENARIOS):
+    for v in ("DEF", "EXC", "ETR"):
+        res[f"d{v}_C2_C1"] = res[f"{v}_C2"] - res[f"{v}_C1"]
+    res["dfreq_C2_C1"] = res["SSMI_C2_frequencia_ano"] - res["SSMI_C1_frequencia_ano"]
+    res["ddur_C2_C1"] = res["SSMI_C2_duracao_media"] - res["SSMI_C1_duracao_media"]
+variantes = [c.partition("@")[2] for c in CENARIOS if "@" in c]
+arq = RAIZ / "data" / "processed" / (f"t7_resumo_{UF}_{'_'.join(variantes)}.nc" if variantes else f"t7_resumo_{UF}.nc")
 res.to_netcdf(arq, encoding={v: {"zlib": True, "complevel": 4} for v in res.data_vars})
 log(f"{arq.name} salvo")
 
 # resumo para o terminal (média no PR)
 for v in ("DEF", "EXC"):
-    print(v, " ".join(f"{c} {float(res[f'{v}_{c}'].mean()):.0f}" for c in CENARIOS), "mm/ano")
+    print(v, " ".join(f"{c} {float(res[f'{v}_{NOME[c]}'].mean()):.0f}" for c in CENARIOS), "mm/ano")
 for chave in ("frequencia_ano", "duracao_media", "severidade_media"):
-    print(f"SSMI {chave}:", " ".join(f"{c} {float(res[f'SSMI_{c}_{chave}'].mean()):.2f}" for c in CENARIOS),
+    print(f"SSMI {chave}:", " ".join(f"{c} {float(res[f'SSMI_{NOME[c]}_{chave}'].mean()):.2f}" for c in CENARIOS),
           f"| SPEI3 {float(res[f'SPEI3_{chave}'].mean()):.2f}")
-print("propagação k (mediana):", " ".join(f"{c} {float(res[f'propagacao_k_{c}'].median()):.0f}" for c in CENARIOS),
-      "| r médio:", " ".join(f"{c} {float(res[f'propagacao_r_{c}'].mean()):.2f}" for c in CENARIOS))
+print("propagação k (mediana):", " ".join(f"{c} {float(res[f'propagacao_k_{NOME[c]}'].median()):.0f}" for c in CENARIOS),
+      "| r médio:", " ".join(f"{c} {float(res[f'propagacao_r_{NOME[c]}'].mean()):.2f}" for c in CENARIOS))
