@@ -1,0 +1,13 @@
+mes,soja_milho2,soja_pousio,nota
+1,0.95,0.95,soja no máximo (zr típico FAO-56 0.6-1.3); semeadura out-dez (ZARC SC/RS)
+2,0.95,0.95,soja no máximo
+3,0.95,0.95,soja em maturação
+4,0.30,0.30,colheita da soja (mar-mai)
+5,0.30,0.30,semeadura do cereal de inverno (trigo/aveia) / pousio
+6,0.60,0.30,cereal de inverno em desenvolvimento / pousio
+7,1.00,0.30,cereal de inverno no máximo (FAO-56 trigo 1.0-1.5); limitado a 1 m pelo solo
+8,1.00,0.30,cereal de inverno
+9,1.00,0.30,cereal de inverno em maturação
+10,0.30,0.30,colheita do cereal (out-nov) / semeadura da soja
+11,0.30,0.30,soja em estabelecimento
+12,0.60,0.60,soja em desenvolvimento

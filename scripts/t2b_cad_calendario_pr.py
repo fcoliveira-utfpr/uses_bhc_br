@@ -3,10 +3,12 @@
 Por célula de 0,01°: CAD(mês) = [A + K_s2(z_s2(mês)) + K_s1(z_s1(mês))] / valido, com A a C2 dos
 pixels que não são soja e K_g(z) a CAD integrada até z nos pixels de soja do grupo g (com/sem
 2ª safra), tudo médio de 30 m (cad_gee.cad_c2_componentes). Calendário em
-data/calendario_zraiz_pr.csv; cobertura, 2ª safra e irrigação de ANO (Col. 11).
+data/calendario_zraiz_<uf>.csv (cai no do PR se a UF não tiver); cobertura, 2ª safra e irrigação de
+ANO (Col. 11). UF pelo ambiente (io_gee.UFS), padrão PR.
 
-Saída: data/processed/cad_pr_1km_calendario.nc (C2cal com 12 meses, frações e componentes)
+Saída: data/processed/cad_<uf>_1km_calendario.nc (C2cal com 12 meses, frações e componentes)
 """
+import os
 import sys
 import time
 from pathlib import Path
@@ -20,13 +22,14 @@ from bhc_solo import cad_gee, io_gee
 
 ANO = int(sys.argv[1]) if len(sys.argv) > 1 else 2025
 PASSO = 0.01
-X0, Y0, X1, Y1 = -54.70, -22.50, -48.00, -26.75
+UF = os.environ.get("UF", "PR").upper()
+X0, Y0, X1, Y1 = io_gee.UFS[UF][1]
 RAIZ = Path(__file__).resolve().parents[1]
 t0 = time.time()
 log = lambda m: print(f"[{time.time() - t0:5.0f} s] {m}", flush=True)
 
 io_gee.inicializar()
-pr = io_gee.limite("Parana")
+pr = io_gee.limite(io_gee.UFS[UF][0])
 comp = cad_gee.cad_c2_componentes(ANO)
 proj30 = cad_gee._fracao("sand", "000_010").projection()
 dentro = ee.Image(1).rename("dentro").toFloat()
@@ -35,7 +38,10 @@ img = (ee.Image.cat([comp, dentro]).clip(pr).unmask(0).setDefaultProjection(proj
 bandas = comp.bandNames().getInfo() + ["dentro"]
 g = io_gee.amostrar_grade(img, bandas, X0, Y0, X1, Y1, PASSO, bloco=20, log=log)
 
-cal = pd.read_csv(RAIZ / "data" / "calendario_zraiz_pr.csv")
+ARQ_CAL = RAIZ / "data" / f"calendario_zraiz_{UF.lower()}.csv"
+if not ARQ_CAL.exists():
+    ARQ_CAL = RAIZ / "data" / "calendario_zraiz_pr.csv"
+cal = pd.read_csv(ARQ_CAL)
 prof = np.array(cad_gee.PROFUNDIDADES_CALENDARIO)
 ok = (g["dentro"] > 0) & (g["valido"] > 0)
 den = np.where(ok, g["valido"], np.nan)
@@ -59,10 +65,10 @@ ds = xr.Dataset(
     | {b: (("lat", "lon"), np.where(ok, g[b], np.nan).astype("float32")) for b in bandas if b.startswith(("A", "K_"))},
     coords={"mes": np.arange(1, 13), "lat": lat, "lon": lon},
     attrs={"descricao": "CAD C2 mensal com calendário de soja (T2b), sem irrigados (T2c)", "ano": ANO,
-           "calendario": "data/calendario_zraiz_pr.csv", "segunda_safra": "Col. 11 second_crop == 41"})
-arq = RAIZ / "data" / "processed" / "cad_pr_1km_calendario.nc"
+           "calendario": f"data/{ARQ_CAL.name}", "uf": UF, "segunda_safra": "Col. 11 second_crop == 41"})
+arq = RAIZ / "data" / "processed" / f"cad_{UF.lower()}_1km_calendario.nc"
 ds.to_netcdf(arq, encoding={v: {"zlib": True, "complevel": 4} for v in ds.data_vars})
 log(f"{arq.name} salvo")
 m = ds.C2cal.mean(("lat", "lon")).values
-print("C2cal média PR por mês:", " ".join(f"{i + 1}:{v:.0f}" for i, v in enumerate(m)))
+print(f"C2cal média {UF} por mês:", " ".join(f"{i + 1}:{v:.0f}" for i, v in enumerate(m)))
 print("C2fixo média", float(ds.C2fixo.mean()), "| irrigada (fração média)", float(ds.frac_irrigada.mean()))

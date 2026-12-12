@@ -8,7 +8,8 @@ cenário de controle. C1 = 100 mm onde C2 existe.
 Uso: python t4_cad_pr_1km.py [ano] [min|tipico|max]  (z_raiz; P-08)
      VAR=ottoni (PTF de classe de Ottoni et al. 2018, CC −6 kPa) ou VAR=cc33 (Huf dos Reis, CC −33 kPa):
      incerteza da PTF e do potencial da CC (T12).
-Saída: data/processed/cad_pr_1km.nc (tipico), cad_pr_1km_zr<cenario>.nc ou cad_pr_1km_<VAR>.nc
+Saída: data/processed/cad_pr_1km.nc (tipico, 2025), cad_pr_1km_zr<cenario>.nc, cad_pr_1km_<VAR>.nc
+       ou cad_pr_1km_ano<ANO>.nc (outro ano de cobertura, z_raiz típico)
 """
 import os
 import sys
@@ -121,6 +122,8 @@ if PTF == "ottoni":
 nome = f"cad_{UF}_1km.nc" if ZR == "tipico" else f"cad_{UF}_1km_zr{ZR}.nc"
 if VAR:
     nome = f"cad_{UF}_1km_{VAR}.nc"
+elif ANO != 2025 and ZR == "tipico":  # CAD de outro ano de cobertura (T15/P-07)
+    nome = f"cad_{UF}_1km_ano{ANO}.nc"
 arq = RAIZ / "data" / "processed" / nome
 ds.to_netcdf(arq, encoding={v: {"zlib": True, "complevel": 4} for v in ds.data_vars})
 print(arq, f"{time.time() - t:.0f} s")
